@@ -1,6 +1,8 @@
 exports_files(
     [
         ".bazel_setup.sh",
+        "LICENSE",
+        "LICENSING.md",
         "Pipfile",
         "Pipfile.lock",
         "pyproject.toml",
@@ -14,7 +16,7 @@ exports_files(
         "scripts/review_coco_dataset.py",
         "scripts/slice_detector_head.py",
         "scripts/capture_stitching_projection_frames.py",
-    ]
+    ] + glob(["LICENSES/*.txt"])
 )
 
 

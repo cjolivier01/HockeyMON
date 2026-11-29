@@ -1,5 +1,8 @@
 load("@rules_python//python:defs.bzl", "py_binary")
 load("//tools/python/library:defs.bzl", "python_library", "wheel")
+load("//tools/packaging/wheel:notices.bzl", "wheel_notices")
+
+wheel_notices()
 
 config_setting(
     name = "arm64",
@@ -81,6 +84,7 @@ python_library(
     visibility = ["//visibility:public"],
     wheel = wheel(
         name = "hmlib",
+        license = "GPL-3.0-or-later for original HockeyMON code. See hmlib/COPYING.txt for scope.",
         platform = select({
             ":linux_x86_64": "linux_x86_64",
             ":linux_arm64": "linux_aarch64",
@@ -109,6 +113,7 @@ python_library(
         ],
     ),
     wheel_deps = [
+        ":wheel_notices",
         ":wheel_data_files",
     ],
 )
@@ -146,6 +151,8 @@ filegroup(
 filegroup(
     name = "wheel_data_files",
     srcs = [
+        "stitching/LIGHTGLUE_LICENSE.txt",
+        "stitching/SUPERPOINT_NOTICE.md",
         ":config_data_files",
         ":embed_enblend",
         ":scoreboard_selector_assets",

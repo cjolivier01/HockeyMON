@@ -131,6 +131,7 @@ def python_library(
         python_wheel(
             name=make_name("wheel"),
             wheel_name=wheel.name,
+            license=wheel.license,
             version=version,
             description=description,
             libs=[make_name("lib")] + wheel_deps,
@@ -233,6 +234,7 @@ def wheel(
     entry_points={},
     platform="any",
     publish=True,
+    license="",
     **kwargs,
 ):
     """Constructor for wheel options."""
@@ -243,6 +245,7 @@ def wheel(
         entry_points=entry_points,
         platform=platform,
         publish=publish,
+        license=license,
         **kwargs,
     )
 

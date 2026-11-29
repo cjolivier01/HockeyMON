@@ -2,6 +2,14 @@ load("@rules_python//python:defs.bzl", "py_binary", "py_library")
 load("@rules_python//python:packaging.bzl", "py_wheel")
 load("@bazel_skylib//lib:selects.bzl", "selects")
 load("@py_soabi//:soabi.bzl", "SOABI", "PLATFORM", "ABI")  # Now this load will succeed
+load("//tools/packaging/wheel:notices.bzl", "wheel_notices")
+
+wheel_notices(extra_notices = [
+    "//:LICENSES/kmeans-MIT.txt",
+    "//:LICENSES/hm-cupano-MIT.txt",
+    "//:LICENSES/jetson-utils-MIT.txt",
+    "//:LICENSES/pybind11-BSD.txt",
+])
 
 config_setting(
     name = "arm64",
@@ -40,12 +48,14 @@ py_binary(
 py_wheel(
     name = "hockeymon_wheel",
     distribution = "hockeymon",
+    license = "GPL-3.0-or-later for original HockeyMON code. See hockeymon/COPYING.txt for scope.",
     version = "0.1.0",
     python_tag = ABI,
     abi = ABI,
     platform = PLATFORM,
     tags = ["python-wheel", "manual"],
     deps = [
+        ":wheel_notices",
         ":hockeymon_ext",
         ":hockeymon",
         "@enblend-enfuse//:enblend"
