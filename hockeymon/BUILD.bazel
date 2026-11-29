@@ -43,7 +43,7 @@ py_binary(
 py_wheel(
     name = "hockeymon_wheel",
     distribution = "hockeymon",
-    license = "GPL-3.0-or-later",
+    license = "GPL-3.0-or-later for original HockeyMON code. See hockeymon/COPYING.txt for scope.",
     version = "0.1.0",
     python_tag = ABI,
     abi = ABI,

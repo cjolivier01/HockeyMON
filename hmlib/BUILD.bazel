@@ -84,7 +84,7 @@ python_library(
     visibility = ["//visibility:public"],
     wheel = wheel(
         name = "hmlib",
-        license = "GPL-3.0-or-later",
+        license = "GPL-3.0-or-later for original HockeyMON code. See hmlib/COPYING.txt for scope.",
         platform = select({
             ":linux_x86_64": "linux_x86_64",
             ":linux_arm64": "linux_aarch64",

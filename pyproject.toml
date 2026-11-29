@@ -7,8 +7,17 @@ name = "hmlib"
 version = "0.1.0"
 description = "HockeyMON Python tools and pipeline helpers"
 requires-python = ">=3.10"
-license = "GPL-3.0-or-later"
-license-files = ["LICENSE", "LICENSING.md", "LICENSES/FairMOT-MIT.txt"]
+# The archive also contains separately licensed code, including SuperPoint.
+license-files = [
+    "LICENSE",
+    "LICENSING.md",
+    "LICENSES/FairMOT-MIT.txt",
+    "hmlib/stitching/LIGHTGLUE_LICENSE.txt",
+    "hmlib/stitching/SUPERPOINT_NOTICE.md",
+]
+
+[project.urls]
+Licensing = "https://github.com/cjolivier01/HockeyMON/blob/master/LICENSING.md"
 
 [project.scripts]
 hmui = "hmlib.ui.desktop:main"
