@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=64", "wheel"]
+requires = ["setuptools>=77.0.3", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,6 +7,8 @@ name = "hmlib"
 version = "0.1.0"
 description = "HockeyMON Python tools and pipeline helpers"
 requires-python = ">=3.10"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE", "LICENSING.md", "LICENSES/FairMOT-MIT.txt"]
 
 [project.scripts]
 hmui = "hmlib.ui.desktop:main"
@@ -39,6 +41,8 @@ hmlib = [
     "images/*.png",
     "config/**/*.yaml",
     "telemetry/schema.sql",
+    "stitching/LIGHTGLUE_LICENSE.txt",
+    "stitching/SUPERPOINT_NOTICE.md",
 ]
 hockeymon = [
     "core.pyi",

@@ -9,6 +9,11 @@ sides runs off the edge, and the cyan line is how far the camera still has to
 go. Nothing was drawn after the run; the
 [image notes](docs/images/README.md) name every overlay.*
 
+## License
+
+Original HockeyMON code and documentation use GPLv3 or later. Third-party code
+and models retain their own terms. [GPL text](LICENSE) · [Licensing details](LICENSING.md).
+
 ## Docs
 - Repository guidelines: see [AGENTS.md](AGENTS.md).
 - How to contribute: see [CONTRIBUTING.md](CONTRIBUTING.md).
