@@ -4,7 +4,12 @@ load("@bazel_skylib//lib:selects.bzl", "selects")
 load("@py_soabi//:soabi.bzl", "SOABI", "PLATFORM", "ABI")  # Now this load will succeed
 load("//tools/packaging/wheel:notices.bzl", "wheel_notices")
 
-wheel_notices()
+wheel_notices(extra_notices = [
+    "//:LICENSES/kmeans-MIT.txt",
+    "//:LICENSES/hm-cupano-MIT.txt",
+    "//:LICENSES/jetson-utils-MIT.txt",
+    "//:LICENSES/pybind11-BSD.txt",
+])
 
 config_setting(
     name = "arm64",

@@ -261,6 +261,7 @@ git_repository(
     name = "multiblend",
     commit = "4fe978fbd6b89a61dbcc290e22e656e5ed0cefd8",
     remote = "https://github.com/cjolivier01/multiblend.git",
+    patch_cmds = ["""echo 'exports_files(["licences.txt"])' >> BUILD.bazel"""],
 )
 
 ################################ Enblend/Enfuse ################################
@@ -269,6 +270,7 @@ git_repository(
     name = "enblend-enfuse",
     commit = "211ec910fed567ac12b6e1ba455e77764585c367",
     remote = "https://github.com/cjolivier01/enblend-enfuse.git",
+    patch_cmds = ["""echo 'exports_files(["AUTHORS", "COPYING"])' >> BUILD.bazel"""],
 )
 
 new_local_repository(

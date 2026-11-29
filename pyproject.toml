@@ -11,7 +11,7 @@ requires-python = ">=3.10"
 license-files = [
     "LICENSE",
     "LICENSING.md",
-    "LICENSES/FairMOT-MIT.txt",
+    "LICENSES/*.txt",
     "hmlib/stitching/LIGHTGLUE_LICENSE.txt",
     "hmlib/stitching/SUPERPOINT_NOTICE.md",
 ]
