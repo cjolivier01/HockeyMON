@@ -186,6 +186,11 @@ runtime:
     maximum_encoded_packet_bytes: 67108864
     maximum_runtime_command_bytes: 8192
     compact_stitch_workspace: true
+    # How HIP reaches a VA surface. `kept` imports each pooled surface once and
+    # keeps the import with the surface. `kept-checked` also asks the driver at
+    # every later use whether the surface is still what was imported. `per-use`
+    # imports for every use and frees afterwards, which waits for the whole GPU.
+    va_import: kept
     model_cache:
       enable: true
       # {user_cache} follows XDG_CACHE_HOME, otherwise HOME/.cache.
