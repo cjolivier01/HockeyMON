@@ -179,6 +179,8 @@ runtime:
   amd:
     gpu_id: 0
     reader_queue_frames: 2
+    # Per camera, in the shared graph's VA postprocessor output pool.
+    graph_reader_pool_frames: 8
     output_pool_frames: 8
     operation_timeout_ms: 30000
     cancellation_poll_ms: 10
