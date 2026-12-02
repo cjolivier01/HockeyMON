@@ -335,7 +335,8 @@ video_out:
   encoder_backend: "auto"
   output_width: "auto"
   output_height: null
-  # Web exports prefer H.264 within the selected GPU's supported dimensions.
+  # Web Program exports prefer H.264 within the selected GPU's supported dimensions.
+  # Stitched panoramas always retain HEVC.
   # Larger or unresolved canvases retain HEVC without reducing their resolution.
   # Mobile is always H.264, independently of this preference.
   prefer_h264: false
