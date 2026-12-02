@@ -335,6 +335,10 @@ video_out:
   encoder_backend: "auto"
   output_width: "auto"
   output_height: null
+  # Web exports prefer H.264 within the selected GPU's supported dimensions.
+  # Larger or unresolved canvases retain HEVC without reducing their resolution.
+  # Mobile is always H.264, independently of this preference.
+  prefer_h264: false
   bit_rate: null  # Auto: scale source bitrate per pixel to the final output dimensions.
   # NVIDIA scaling filter for ENCODE_PROGRAM_4K_FILE sinks. "default" restores
   # the pre-cubic behavior (nearest on CUDA and VIC). Portable names are
@@ -353,8 +357,8 @@ video_out:
   # Independent phone-sized Program copy (ENCODE_PROGRAM_MOBILE_FILE), written
   # alongside the 8K master and the 4K upload copy rather than instead of them.
   # It publishes as <game>-program_mobile_output-with-audio-N.mp4 through the
-  # same remux as the others, so it is already HEVC tagged hvc1, AAC-LC and
-  # faststart: what iOS, Android and Safari all decode in hardware.
+  # same remux as the others, with H.264 8-bit 4:2:0, AAC-LC and faststart
+  # for ordinary browser playback.
   program_mobile:
     # The copy is fitted inside this box on the GPU, preserving the Program
     # aspect, and keeps the source frame rate. 1080p is the phone-screen
@@ -364,10 +368,8 @@ video_out:
     max_height: 1080
     # Bits per second. This route does not inherit the camera's bits-per-pixel
     # the way the other archives do: a phone copy is a distribution target, not
-    # an acquisition one, and the camera rate is roughly five times what this
-    # content needs. Apple's HLS authoring spec puts 1080p HEVC at 4.5-5.8
-    # Mbit/s; 6 measured at ~3.9 GB for an 84-minute game, against 18.6 GB for
-    # the same game's 4K copy.
+    # an acquisition one. The target remains fixed when changing codec; raise
+    # it explicitly when a higher H.264 bitrate is wanted.
     bitrate: 6000000
     # Apple asks for an IDR every 2 seconds, and seeking on a phone wants one
     # at least that often. Resolved to whole frames against the source frame
