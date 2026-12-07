@@ -72,6 +72,20 @@ class LivingBox : public ILivingBox,
     return TranslatingBox::get_sticky_translation_sizes();
   }
 
+  FloatValue get_sticky_translation_distance(
+      const PointDiff& offset) const override {
+    return TranslatingBox::get_sticky_translation_distance(offset);
+  }
+
+  LivingBoxTrace get_trace() const override {
+    return LivingBoxTrace{
+        .valid = trace_valid_,
+        .destination = trace_destination_,
+        .pan_target = trace_pan_target_,
+        .pan_hold_tested = trace_pan_hold_tested_,
+    };
+  }
+
   void adjust_speed(
       std::optional<FloatValue> accel_x,
       std::optional<FloatValue> accel_y,
@@ -145,6 +159,9 @@ class LivingBox : public ILivingBox,
   // (debugging/visualization only)
   LivingState state_;
   std::size_t forward_counter_{0};
+  // Diagnostics of the last set_destination(); see LivingBoxTrace.
+  bool trace_valid_{false};
+  BBox trace_destination_;
 };
 
 } // namespace play_tracker

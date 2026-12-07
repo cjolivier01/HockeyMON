@@ -90,6 +90,11 @@ class TranslatingBox : virtual public IBasicLivingBox {
 
   std::tuple<FloatValue, FloatValue> get_sticky_translation_sizes() const;
 
+  // The freeze test's measure of an offset between the box centre and its
+  // destination centre. The pan freezes at or below the first of
+  // get_sticky_translation_sizes() and releases at or above the second.
+  FloatValue get_sticky_translation_distance(const PointDiff& offset) const;
+
   // From the current position and size, get the ratio of closeness to the left
   // or right edge, where 1.0 means on the edge and 0.0 means in the middle. The
   // size of the box may be part of the consideration, for example a very large
@@ -114,6 +119,10 @@ class TranslatingBox : virtual public IBasicLivingBox {
   void update_stop_delays();
 
   void on_new_position();
+
+  // Diagnostics of the last set_destination(); see LivingBoxTrace.
+  Point trace_pan_target_{0.0f, 0.0f};
+  bool trace_pan_hold_tested_{false};
 
  private:
 

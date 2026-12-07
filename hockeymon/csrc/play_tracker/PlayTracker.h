@@ -108,6 +108,28 @@ class PlayTracker : public IBreakawayAdjuster {
     play_detector_.set_overshoot_scale_speed_ratio(overshoot_scale_ratio);
   }
 
+  // Live tuning: when a breakaway is declared and how hard the camera chases
+  // it. Motion and track histories are kept, and snapshots carry the change.
+  void set_breakaway_detection(
+      float min_considered_group_velocity,
+      float group_ratio_threshold,
+      float group_velocity_speed_ratio,
+      float scale_speed_constraints,
+      size_t nonstop_delay_count) {
+    play_detector_.set_detection(
+        min_considered_group_velocity,
+        group_ratio_threshold,
+        group_velocity_speed_ratio,
+        scale_speed_constraints,
+        nonstop_delay_count);
+    config_.play_detector = play_detector_.config();
+  }
+
+  // The breakaway settings in force, including live changes.
+  const PlayDetectorConfig& breakaway_detection() const {
+    return play_detector_.config();
+  }
+
  private:
   void create_boxes(const BBox& initial_box);
   ClusterBoxes get_cluster_boxes(const std::vector<BBox>& tracking_boxes) const;

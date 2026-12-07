@@ -49,3 +49,15 @@ cc_test(
     args = ["--offset-arena"],
     deps = [":play_tracker"],
 )
+
+cc_test(
+    name = "play_detector_tuning_test",
+    srcs = ["PlayDetectorTuningTest.cpp"],
+    deps = [":play_tracker"],
+)
+
+cc_test(
+    name = "living_box_trace_test",
+    srcs = ["LivingBoxTraceTest.cpp"],
+    deps = [":play_tracker"],
+)

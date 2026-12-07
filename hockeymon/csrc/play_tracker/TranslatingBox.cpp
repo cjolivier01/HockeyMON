@@ -37,7 +37,9 @@ TranslatingBox::TranslatingBox(const TranslatingBoxConfig& config)
 }
 
 void TranslatingBox::set_destination(const BBox& dest_box) {
+  trace_pan_hold_tested_ = false;
   if (!config_.translation_enabled) {
+    trace_pan_target_ = bounding_box().center();
     return;
   }
   // raise(SIGTRAP);
@@ -107,12 +109,17 @@ void TranslatingBox::set_destination(const BBox& dest_box) {
   } else {
     assert(false);
   }
+  trace_pan_target_ = Point{
+      .x = center_current.x + total_diff.dx,
+      .y = center_current.y + total_diff.dy};
 
   if (config_.sticky_translation && !is_nonstop()) {
     //
     // BEGIN Sticky Translation
     //
-    const FloatValue diff_magnitude = norm(total_diff);
+    trace_pan_hold_tested_ = true;
+    const FloatValue diff_magnitude =
+        get_sticky_translation_distance(total_diff);
 
     // See if we are breaking the sticky or unsticky threshold
     const auto sticky_unsticky = get_sticky_translation_sizes();
@@ -569,6 +576,11 @@ std::tuple<FloatValue, FloatValue> TranslatingBox::
   }
   FloatValue unsticky_size = sticky_size * ratio;
   return std::make_tuple(sticky_size, unsticky_size);
+}
+
+FloatValue TranslatingBox::get_sticky_translation_distance(
+    const PointDiff& offset) const {
+  return norm(offset);
 }
 
 static FloatValue adjusted_horizontal_distance_from_edge(

@@ -1,9 +1,12 @@
 
 #include "hockeymon/csrc/play_tracker/PlayDetector.h"
 
+#include <algorithm>
 #include <cassert>
+#include <cmath>
 #include <iterator>
 #include <limits>
+#include <stdexcept>
 
 namespace hm {
 namespace play_tracker {
@@ -11,8 +14,6 @@ namespace play_tracker {
 namespace {
 
 using Velocity = PointDiff;
-
-constexpr size_t kMinPlayersForBreakawayDetection = 4;
 
 // Helper function to compute the magnitude of a velocity
 template <typename MapType>
@@ -81,6 +82,31 @@ void PlayDetector::set_overshoot_stop_delay_count(int v) {
 
 void PlayDetector::set_overshoot_scale_speed_ratio(float v) {
   overshoot_scale_override_ = v;
+}
+
+void PlayDetector::set_detection(
+    float min_considered_group_velocity,
+    float group_ratio_threshold,
+    float group_velocity_speed_ratio,
+    float scale_speed_constraints,
+    size_t nonstop_delay_count) {
+  // Same bounds as the snapshot validator, so a tuned tracker always restores.
+  if (!std::isfinite(min_considered_group_velocity) ||
+      min_considered_group_velocity <= 0 ||
+      !std::isfinite(group_ratio_threshold) || group_ratio_threshold < 0.5f ||
+      group_ratio_threshold > 1.0f ||
+      !std::isfinite(group_velocity_speed_ratio) ||
+      group_velocity_speed_ratio < 0 ||
+      !std::isfinite(scale_speed_constraints) || scale_speed_constraints < 0 ||
+      nonstop_delay_count >=
+          static_cast<size_t>(std::numeric_limits<IntValue>::max())) {
+    throw std::invalid_argument("invalid breakaway detection tuning");
+  }
+  config_.min_considered_group_velocity = min_considered_group_velocity;
+  config_.group_ratio_threshold = group_ratio_threshold;
+  config_.group_velocity_speed_ratio = group_velocity_speed_ratio;
+  config_.scale_speed_constraints = scale_speed_constraints;
+  config_.nonstop_delay_count = nonstop_delay_count;
 }
 
 void PlayDetector::reset() {
@@ -162,6 +188,25 @@ PlayDetectorResults PlayDetector::forward(
   TrackStateInfo track_state_info = update_tracks(
       frame_id, tracking_ids, tracking_boxes, disregard_tracking_ids);
 
+  // Record the vote for diagnostics, using the comparisons of
+  // get_group_velocity().
+  result.motions.reserve(track_state_info.track_velocity.size());
+  for (const auto& [track_id, velocity] : track_state_info.track_velocity) {
+    result.motions.push_back(
+        TrackMotion{track_id, tracks_.at(track_id).center(), velocity});
+    if (velocity.dx >= config_.min_considered_group_velocity) {
+      ++result.moving_right;
+    } else if (velocity.dx <= -config_.min_considered_group_velocity) {
+      ++result.moving_left;
+    }
+  }
+  std::sort(
+      result.motions.begin(),
+      result.motions.end(),
+      [](const TrackMotion& a, const TrackMotion& b) {
+        return a.tracking_id < b.tracking_id;
+      });
+
   //
   // Ok, now analyze what's going on...
   //
@@ -179,8 +224,7 @@ std::optional<std::tuple<BBox, Point>> PlayDetector::detect_breakaway(
     const Point& current_roi_center,
     const TrackStateInfo& track_state_info,
     bool average_boxes) {
-  if (track_state_info.track_velocity.size() <
-      kMinPlayersForBreakawayDetection) {
+  if (track_state_info.track_velocity.size() < kMinTracks) {
     return std::nullopt;
   }
   std::optional<GroupMovementInfo> group_info =
