@@ -98,6 +98,7 @@ void fields(Archive& archive, ResizingConfig& value) {
 template <typename Archive>
 void fields(Archive& archive, TranslatingBoxConfig& value) {
   archive.optional_field("translation_step", value.translation_step);
+  archive.optional_field("motion_frame_scale", value.motion_frame_scale);
   archive.optional_field("translation_y_scale", value.translation_y_scale);
   archive.optional_field("sticky_pixel_scale", value.sticky_pixel_scale);
   archive.optional_field("motion_arena", value.motion_arena);
@@ -561,9 +562,10 @@ void validate_dynamic_projection(const AllLivingBoxConfig& c, float y) {
   if (c.dynamic_acceleration_scaling == 0)
     return;
   const auto& arena = c.motion_arena ? *c.motion_arena : *c.arena_box;
-  const float half_height = arena.height() / 2;
+  const float y_scale = c.motion_arena ? c.translation_y_scale : 1;
+  const float half_height = arena.height() / (2 * y_scale);
   const float percent_y = c.motion_arena
-      ? std::min(half_height, y - arena.top) / half_height
+      ? std::min(half_height, (y - arena.top) / y_scale) / half_height
       : (std::min(half_height, y) - arena.top) / half_height;
   const float distance =
       std::sin(c.arena_angle_from_vertical) * half_height * (1 - percent_y);
@@ -576,8 +578,8 @@ void validate_dynamic_projection(const AllLivingBoxConfig& c, float y) {
 void validate_box_config(const AllLivingBoxConfig& c) {
   require(
       c.translation_step > 0 && c.resizing_step > 0 &&
-          c.translation_y_scale > 0 && c.resizing_y_scale > 0 &&
-          c.sticky_pixel_scale > 0,
+          c.motion_frame_scale > 0 && c.translation_y_scale > 0 &&
+          c.resizing_y_scale > 0 && c.sticky_pixel_scale > 0,
       "invalid camera motion units");
   require(
       !c.motion_arena || positive_box(*c.motion_arena),

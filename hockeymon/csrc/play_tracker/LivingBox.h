@@ -192,6 +192,8 @@ struct ResizingConfig {
 /* clang-format on */
 struct TranslatingBoxConfig {
   FloatValue translation_step{1.0};
+  double motion_frame_scale{
+      1.0}; // Exact conversion retained for live duration edits.
   FloatValue translation_y_scale{1.0};
   FloatValue sticky_pixel_scale{1.0};
   std::optional<BBox> motion_arena;

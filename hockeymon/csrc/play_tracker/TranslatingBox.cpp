@@ -113,7 +113,9 @@ void TranslatingBox::set_destination(const BBox& dest_box) {
     //
     // BEGIN Sticky Translation
     //
-    const FloatValue diff_magnitude = norm(total_diff);
+    // The sticky radius is expressed in horizontal reference-pixel units.
+    const FloatValue diff_magnitude = norm(
+        PointDiff{total_diff.dx, total_diff.dy / config_.translation_y_scale});
 
     // See if we are breaking the sticky or unsticky threshold
     const auto sticky_unsticky = get_sticky_translation_sizes();
@@ -643,13 +645,13 @@ FloatValue TranslatingBox::get_arena_edge_center_position_scale() const {
   ;
   FloatValue ratio = get_arena_edge_point_position_scale(
       config_.motion_arena
-          ? Point{bbox.center().x, bbox.center().y - config_.motion_arena->top}
+          ? Point{bbox.center().x, (bbox.center().y - config_.motion_arena->top) / config_.translation_y_scale}
           : bbox.center(),
       config_.motion_arena ? BBox(
                                  config_.motion_arena->left,
                                  0,
                                  config_.motion_arena->right,
-                                 config_.motion_arena->height())
+                                 config_.motion_arena->height() / config_.translation_y_scale)
                            : *config_.arena_box,
       config_.arena_angle_from_vertical);
   // std::cout << "X Scale Ratio: " << ratio << "\n";

@@ -139,10 +139,64 @@ void Padding() {
     Near(first.width(), second.width(), .001, "Padding changed zoom");
   }
 }
+void AnisotropicStickyHold() {
+  std::optional<float> reference_gain;
+  for (double sy : {.5, 1., 2.}) {
+    auto c = Reference();
+    auto& b = c.living_boxes[0];
+    b.resizing_enabled = false;
+    b.sticky_translation = true;
+    b.sticky_size_ratio_to_frame_width = 10;
+    b.sticky_translation_gaussian_mult = 5;
+    const BBox rink(0, 0, 6800, 2337.5 * sy);
+    ScaleCameraMotion(
+        c, MotionScale::FromReference(rink, 30, 6800, 2337.5, 30), rink, rink);
+    LivingBox box(
+        "follower", BBox(2000, 700 * sy, 3200, 1300 * sy), c.living_boxes[0]);
+    const auto held = box.forward(BBox(2000, 800 * sy, 3200, 1400 * sy));
+    Check(
+        box.TranslatingBox::get_state().translation_is_frozen,
+        "Unequal axis scaling changed pan hold");
+    Near(
+        held.center().y / sy,
+        1000,
+        .001,
+        "Unequal axis scaling moved held camera");
+    box.forward(BBox(2000, 1000 * sy, 3200, 1600 * sy));
+    Check(
+        !box.TranslatingBox::get_state().translation_is_frozen,
+        "Unequal axis scaling prevented pan release");
+    c = Reference();
+    c.living_boxes[0].sticky_translation = true;
+    c.living_boxes[0].dynamic_acceleration_scaling = .8;
+    c.living_boxes[0].arena_angle_from_vertical = .75;
+    c.living_boxes[0].resizing_enabled = false;
+    ScaleCameraMotion(
+        c, MotionScale::FromReference(rink, 30, 6800, 2337.5, 30), rink, rink);
+    LivingBox edge(
+        "follower", BBox(500, 100 * sy, 1700, 500 * sy), c.living_boxes[0]);
+    edge.forward(BBox(1000, 200 * sy, 2200, 600 * sy));
+    const auto gain =
+        edge.get_translation_state().last_arena_edge_center_position_scale;
+    if (reference_gain)
+      Near(
+          gain,
+          *reference_gain,
+          1e-6,
+          "Unequal axis scaling changed edge acceleration");
+    reference_gain = gain;
+    PlayTracker tracker(rink, c);
+    Check(
+        bool(PlayTracker::from_snapshot(
+            deserialize_snapshot(serialize_snapshot(tracker.snapshot())))),
+        "Unequal axis geometry must restore with the same projection validation");
+  }
+}
 } // namespace
 int main() {
   try {
     Padding();
+    AnisotropicStickyHold();
     const auto reference = Trajectory(30, 1, 0);
     for (double fps : {15., 30., 60., 120.}) {
       for (double spatial : {.5, 1., 2.}) {
@@ -199,6 +253,7 @@ int main() {
       std::string line, output;
       while (std::getline(lines, line)) {
         if (line.rfind("translation_step ", 0) == 0 ||
+            line.rfind("motion_frame_scale ", 0) == 0 ||
             line.rfind("translation_y_scale ", 0) == 0 ||
             line.rfind("sticky_pixel_scale ", 0) == 0 ||
             line.rfind("motion_arena ", 0) == 0 ||

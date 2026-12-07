@@ -122,6 +122,7 @@ void ScaleCameraMotion(
     b.resizing_time_to_dest_stop_speed_threshold =
         s.SpeedX(b.resizing_time_to_dest_stop_speed_threshold);
     b.translation_step = b.resizing_step = Finite(1 / s.frames);
+    b.motion_frame_scale = s.frames;
     b.translation_y_scale = b.resizing_y_scale = Finite(s.y / s.x);
     b.sticky_pixel_scale = Finite(s.x);
     b.motion_arena = rink;
