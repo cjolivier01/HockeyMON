@@ -93,36 +93,59 @@ void target_ignores_an_axis_held_at_the_arena_edge() {
 }
 
 // Every frame, the freeze flag must change exactly as the reported distance and
-// thresholds say. This is what lets a drawing of the two zones be trusted.
-void freeze_decisions_follow_the_reported_distance() {
-  LivingBox box("1", centered(1300, 500, 600, 338), follower_config());
+// thresholds say. This is what lets a drawing of the two zones be trusted. The
+// destination alternates between two places, held long enough to arrive at
+// each.
+void check_freeze_script(const std::string& name, Point first, Point second) {
+  AllLivingBoxConfig config = follower_config();
+  // Fast enough on both axes to arrive within a phase.
+  config.max_speed_y = 18;
+  config.max_accel_y = 2;
+  LivingBox box("1", centered(first.x, first.y, 600, 338), config);
   size_t freezes = 0, releases = 0;
-  for (size_t frame = 0; frame < 400; ++frame) {
-    // Hold a destination long enough to arrive, then move it out of reach.
-    const float x = 1900.0f + 450.0f * float((frame / 100) % 2);
+  bool vertical_offset = false, horizontal_offset = false;
+  for (size_t frame = 0; frame < 800; ++frame) {
+    const Point target = (frame / 100) % 2 ? second : first;
     const Point before = box.bounding_box().center();
     const auto sizes = box.get_sticky_translation_sizes();
     const bool was_frozen = box.get_translation_state().translation_is_frozen;
 
-    box.forward(centered(x, 500, 400, 225));
+    box.forward(centered(target.x, target.y, 400, 225));
 
     const LivingBoxTrace trace = box.get_trace();
-    expect(trace.pan_hold_tested, "hold is tested outside catch-up windows");
-    const float distance = box.get_sticky_translation_distance(
-        PointDiff{
-            .dx = trace.pan_target.x - before.x,
-            .dy = trace.pan_target.y - before.y});
+    expect(
+        trace.pan_hold_tested,
+        name + ": hold is tested outside catch-up windows");
+    const PointDiff offset{
+        .dx = trace.pan_target.x - before.x,
+        .dy = trace.pan_target.y - before.y};
+    horizontal_offset |= std::abs(offset.dx) > 100;
+    vertical_offset |= std::abs(offset.dy) > 100;
+    // Through the interface a drawing uses.
+    const ILivingBox& interface = box;
+    const float distance = interface.get_sticky_translation_distance(offset);
     const bool frozen = box.get_translation_state().translation_is_frozen;
     const bool expected = was_frozen ? !(distance >= std::get<1>(sizes))
                                      : distance <= std::get<0>(sizes);
     expect(
         frozen == expected,
-        "freeze flag disagrees with the reported distance at frame " +
+        name + ": freeze flag disagrees with the reported distance at frame " +
             std::to_string(frame));
     freezes += !was_frozen && frozen;
     releases += was_frozen && !frozen;
   }
-  expect(freezes >= 2 && releases >= 2, "the script froze and released");
+  expect(
+      freezes >= 2 && releases >= 2, name + ": the script froze and released");
+  expect(
+      horizontal_offset == (first.x != second.x) &&
+          vertical_offset == (first.y != second.y),
+      name + ": the script measured offsets along the axes it moves on");
+}
+
+void freeze_decisions_follow_the_reported_distance() {
+  check_freeze_script("horizontal", Point{1300, 500}, Point{1750, 500});
+  check_freeze_script("vertical", Point{1300, 350}, Point{1300, 650});
+  check_freeze_script("diagonal", Point{1300, 350}, Point{1700, 650});
 }
 
 void hold_is_not_tested_during_catch_up() {
