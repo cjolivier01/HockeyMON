@@ -217,8 +217,11 @@ void ResizingBox::set_destination_size(
   state_.canceled_stop_w = false;
   state_.canceled_stop_h = false;
 
-  FloatValue accel_w = state_.deadband_stop_w ? state_.stop_decel_w : dw;
-  FloatValue accel_h = state_.deadband_stop_h ? state_.stop_decel_h : dh;
+  const float step2 = config_.resizing_step * config_.resizing_step;
+  FloatValue accel_w =
+      state_.deadband_stop_w ? state_.stop_decel_w : dw * step2;
+  FloatValue accel_h =
+      state_.deadband_stop_h ? state_.stop_decel_h : dh * step2;
 
   // Only consider triggering new stop-delays if not already braking on axis
   if ((!state_.stop_delay_w || *state_.stop_delay_w == 0) &&
@@ -240,10 +243,12 @@ void ResizingBox::set_destination_size(
            kMaxWidthHeightDiffDirectionAssumeStoppedMaxRatio)) {
         state_.current_speed_w = 0.0f;
       } else {
-        state_.current_speed_w /= kMaxWidthHeightDiffDirectionCutRateRatio;
+        state_.current_speed_w *= std::pow(
+            1 / kMaxWidthHeightDiffDirectionCutRateRatio,
+            config_.resizing_step);
       }
       if (config_.stop_resizing_on_dir_change) {
-        accel_w = dw * 0.25f;
+        accel_w = dw * step2 * 0.25f;
       }
     }
   }
@@ -267,10 +272,12 @@ void ResizingBox::set_destination_size(
            kMaxWidthHeightDiffDirectionAssumeStoppedMaxRatio)) {
         state_.current_speed_h = 0.0f;
       } else {
-        state_.current_speed_h /= kMaxWidthHeightDiffDirectionCutRateRatio;
+        state_.current_speed_h *= std::pow(
+            1 / kMaxWidthHeightDiffDirectionCutRateRatio,
+            config_.resizing_step);
       }
       if (config_.stop_resizing_on_dir_change) {
-        accel_h = dh * 0.25f;
+        accel_h = dh * step2 * 0.25f;
       }
     }
   }
@@ -340,7 +347,10 @@ void ResizingBox::set_destination_size(
 
   // Time-to-destination speed limiting (per-axis). For sticky sizing, dist is
   // the signed distance to the deadband edge, not to the raw destination.
-  auto limit_speed_ttg = [&](FloatValue& v, const FloatValue dist, const FloatValue prev_v) {
+  auto limit_speed_ttg = [&](FloatValue& v,
+                             const FloatValue dist,
+                             const FloatValue prev_v,
+                             const FloatValue axis_scale) {
     if (config_.resizing_time_to_dest_speed_limit_frames > 0) {
       const FloatValue sgn = sign(dist);
       if (sgn != 0.0f) {
@@ -352,7 +362,8 @@ void ResizingBox::set_destination_size(
           const FloatValue vmax = limit;
           v = clamp(v, -vmax, vmax);
           if (config_.resizing_time_to_dest_stop_speed_threshold > 0.0f) {
-            const FloatValue thresh = config_.resizing_time_to_dest_stop_speed_threshold;
+            const FloatValue thresh =
+                config_.resizing_time_to_dest_stop_speed_threshold * axis_scale;
             if (std::abs(dist) <=
                     thresh *
                         static_cast<FloatValue>(config_.resizing_time_to_dest_speed_limit_frames) &&
@@ -364,8 +375,9 @@ void ResizingBox::set_destination_size(
       }
     }
   };
-  limit_speed_ttg(state_.current_speed_w, dw, prev_speed_w);
-  limit_speed_ttg(state_.current_speed_h, dh, prev_speed_h);
+  limit_speed_ttg(state_.current_speed_w, dw, prev_speed_w, 1);
+  limit_speed_ttg(
+      state_.current_speed_h, dh, prev_speed_h, config_.resizing_y_scale);
 
   // Clamp overshoot during braking to avoid reversing direction
   if (state_.stop_delay_w && *state_.stop_delay_w != 0) {

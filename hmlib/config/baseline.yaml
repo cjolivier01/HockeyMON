@@ -270,15 +270,18 @@ hstream_ui:
   # configs/config_infer_*.yaml family: the bare prefix is FP32 and the selected
   # precision appends _fp16/_bf16/_int8. The first entry is the default.
   detector_models:
+    - id: hockey-roles
+      label: Hockey roles — mixed refs 2x iter 412500 (YOLOv8-m, 1984x736)
+      config_prefix: config_infer_yolov8m_hockey_roles
+    - id: distilled-hockey-roles-s
+      label: Hockey roles — distilled refs 2x iter 637500 (YOLOv8-s, 1984x736)
+      config_prefix: config_infer_yolov8s_hockey_roles
     - id: default
-      label: Default — CrowdHuman epoch 90 (YOLOv8-m, 1984x736)
+      label: Basic — CrowdHuman epoch 90 (YOLOv8-m, 1984x736)
       config_prefix: config_infer_yolov8_hockey
     - id: distilled-s
       label: Distilled (YOLOv8-s, 1408x544)
       config_prefix: config_infer_yolov8s_hockey
-    - id: hockey-roles
-      label: Hockey roles — mixed refs 2x iter 412500 (YOLOv8-m, 1984x736)
-      config_prefix: config_infer_yolov8m_hockey_roles
 
 # Native player pose cadence and display defaults. Enabling/drawing pose remains
 # an explicit choice; these preferences do not enable the model.
@@ -291,7 +294,7 @@ pipeline:
       rink-camera-frame-goals: 0
       rink-camera-adaptive-zoom: 0
   primary-gie:
-    config-file: config_infer_yolov8_hockey.yaml
+    config-file: config_infer_yolov8m_hockey_roles.yaml
     # Native detector: two overlapping full-height crops in one inference batch.
     tiled-inference:
       enable: 0
@@ -991,6 +994,13 @@ rink:
     follower_box_scale_height: 1.45
     # Minimum height for the aspect-ratio follower box, as a fraction of play height.
     # Smaller values allow more zoom-in.
+    # Reference units for all camera pixel and frame-count tuning. Approximate
+    # historical 8000x2750 panorama minus 15% non-rink margin, at 30 FPS.
+    # Actual scaling uses the unpadded rink-mask extents, never the canvas size.
+    motion_reference:
+      width: 6800.0
+      height: 2337.5
+      fps: 30.0
     follower_box_min_height_ratio: 0.2
     # How readily the play-tracking camera zooms in. 25 preserves the native
     # 8%/10% sticky shrink thresholds; larger values zoom in sooner.

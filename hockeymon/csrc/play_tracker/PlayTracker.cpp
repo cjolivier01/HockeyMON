@@ -262,8 +262,11 @@ PlayTracker::PlayTracker(
 
 void PlayTracker::create_boxes(const BBox& initial_box) {
   for (std::size_t i = 0; i < config_.living_boxes.size(); ++i) {
-    living_boxes_.emplace_back(std::make_unique<LivingBox>(
-        std::to_string(i + 1), initial_box, config_.living_boxes[i]));
+    living_boxes_.emplace_back(
+        std::make_unique<LivingBox>(
+            std::to_string(i + 1),
+            config_.living_boxes[i].motion_arena.value_or(initial_box),
+            config_.living_boxes[i]));
   }
 }
 
@@ -453,7 +456,8 @@ PlayTrackerResults PlayTracker::forward(
   //
   // Compute the next box
   //
-  const BBox arena_box = get_play_box();
+  const BBox arena_box =
+      config_.living_boxes.back().motion_arena.value_or(get_play_box());
   {
     ClusterBoxes cluster_boxes_result = get_cluster_boxes(*p_cluster_bboxes);
     results.cluster_boxes = std::move(cluster_boxes_result.cluster_boxes);
