@@ -55,8 +55,12 @@ float MotionScale::AccelY(double v) const {
   return Finite(v * y / (frames * frames));
 }
 float MotionScale::Damping(double v) const {
-  if (!std::isfinite(v) || v < 0 || v > 1)
-    throw std::invalid_argument("Camera damping must be between zero and one");
+  // A per-frame speed ratio. The overshoot ratio is a damping in practice, but
+  // its control and the checkpoint validation allow any nonnegative ratio, so
+  // one above one is converted too: its frame-rate conversion is the same.
+  if (!std::isfinite(v) || v < 0)
+    throw std::invalid_argument(
+        "Camera speed ratio must be finite and nonnegative");
   return Finite(std::pow(v, 1 / frames));
 }
 
