@@ -55,6 +55,8 @@ void fields(Archive& archive, PointDiff& value) {
 
 template <typename Archive>
 void fields(Archive& archive, ResizingConfig& value) {
+  archive.optional_field("resizing_step", value.resizing_step);
+  archive.optional_field("resizing_y_scale", value.resizing_y_scale);
   archive.field("resizing_enabled", value.resizing_enabled);
   archive.field("max_speed_w", value.max_speed_w);
   archive.field("max_speed_h", value.max_speed_h);
@@ -95,6 +97,11 @@ void fields(Archive& archive, ResizingConfig& value) {
 
 template <typename Archive>
 void fields(Archive& archive, TranslatingBoxConfig& value) {
+  archive.optional_field("translation_step", value.translation_step);
+  archive.optional_field("motion_frame_scale", value.motion_frame_scale);
+  archive.optional_field("translation_y_scale", value.translation_y_scale);
+  archive.optional_field("sticky_pixel_scale", value.sticky_pixel_scale);
+  archive.optional_field("motion_arena", value.motion_arena);
   archive.field("translation_enabled", value.translation_enabled);
   archive.field("max_speed_x", value.max_speed_x);
   archive.field("max_speed_y", value.max_speed_y);
@@ -296,6 +303,10 @@ class ValueBudget {
 class Validator : private ValueBudget {
  public:
   template <typename T>
+  void optional_field(const char* name, T& value) {
+    field(name, value);
+  }
+  template <typename T>
   void field(const char*, T& value) {
     check(value);
   }
@@ -346,6 +357,10 @@ class Validator : private ValueBudget {
 
 class Writer {
  public:
+  template <typename T>
+  void optional_field(const char* name, T& value) {
+    field(name, value);
+  }
   Writer() {
     out_.imbue(std::locale::classic());
     out_ << std::setprecision(std::numeric_limits<double>::max_digits10);
@@ -411,6 +426,20 @@ class Writer {
 
 class Reader : private ValueBudget {
  public:
+  template <typename T>
+  void optional_field(const char* name, T& value) {
+    const auto position = in_.tellg();
+    const auto token = next();
+    in_.seekg(position);
+    if (token == name)
+      field(name, value);
+    else
+      omitted_units_ = true;
+  }
+  bool omitted_units() const {
+    return omitted_units_;
+  }
+  bool omitted_units_{false};
   explicit Reader(const std::string& contents) : in_(contents) {
     in_.imbue(std::locale::classic());
   }
@@ -532,9 +561,12 @@ bool safe_counter(IntValue value) {
 void validate_dynamic_projection(const AllLivingBoxConfig& c, float y) {
   if (c.dynamic_acceleration_scaling == 0)
     return;
-  const auto& arena = *c.arena_box;
-  const float half_height = arena.height() / 2;
-  const float percent_y = (std::min(half_height, y) - arena.top) / half_height;
+  const auto& arena = c.motion_arena ? *c.motion_arena : *c.arena_box;
+  const float y_scale = c.motion_arena ? c.translation_y_scale : 1;
+  const float half_height = arena.height() / (2 * y_scale);
+  const float percent_y = c.motion_arena
+      ? std::min(half_height, (y - arena.top) / y_scale) / half_height
+      : (std::min(half_height, y) - arena.top) / half_height;
   const float distance =
       std::sin(c.arena_angle_from_vertical) * half_height * (1 - percent_y);
   const float adjusted_width = arena.width() / 2 - distance;
@@ -544,6 +576,14 @@ void validate_dynamic_projection(const AllLivingBoxConfig& c, float y) {
 }
 
 void validate_box_config(const AllLivingBoxConfig& c) {
+  require(
+      c.translation_step > 0 && c.resizing_step > 0 &&
+          c.motion_frame_scale > 0 && c.translation_y_scale > 0 &&
+          c.resizing_y_scale > 0 && c.sticky_pixel_scale > 0,
+      "invalid camera motion units");
+  require(
+      !c.motion_arena || positive_box(*c.motion_arena),
+      "invalid motion rink bounds");
   // Pixel geometry is deliberately bounded well beyond supported video
   // canvases so persisted coordinates remain in a usable float domain.
   require(
@@ -603,8 +643,9 @@ void validate_box_config(const AllLivingBoxConfig& c) {
       "dynamic acceleration requires sticky translation");
   // The native projection is affine up to half-height and constant above it.
   // These endpoints cover its arena input domain.
-  validate_dynamic_projection(c, 0);
-  validate_dynamic_projection(c, c.arena_box->bottom);
+  validate_dynamic_projection(c, c.motion_arena ? c.motion_arena->top : 0);
+  validate_dynamic_projection(
+      c, c.motion_arena ? c.motion_arena->bottom : c.arena_box->bottom);
   require(
       safe_counter(c.stop_translation_on_dir_change_delay) &&
           safe_counter(c.cancel_stop_hysteresis_frames) &&
@@ -736,10 +777,15 @@ std::unique_ptr<PlayTracker> PlayTracker::from_snapshot(
 
 void validate_snapshot(const PlayTrackerSnapshot& snapshot) {
   require(
-      snapshot.schema_version == kPlayTrackerSnapshotSchema,
+      snapshot.schema_version == kPlayTrackerSnapshotSchema ||
+          snapshot.schema_version == 1,
       "unsupported schema version");
   require(
-      snapshot.implementation == kPlayTrackerSnapshotImplementation,
+      (snapshot.schema_version == kPlayTrackerSnapshotSchema &&
+       snapshot.implementation == kPlayTrackerSnapshotImplementation) ||
+          (snapshot.schema_version == 1 &&
+           snapshot.implementation ==
+               "hockeymon-play-tracker-2026-09-replay-v1"),
       "incompatible policy implementation");
   require(
       !snapshot.living_boxes.empty() &&
@@ -842,6 +888,9 @@ PlayTrackerSnapshot deserialize_snapshot(const std::string& contents) {
   Reader reader(contents);
   reader.read(snapshot);
   reader.finish();
+  require(
+      snapshot.schema_version == 1 || !reader.omitted_units(),
+      "missing camera motion units");
   validate_snapshot(snapshot);
   return snapshot;
 }

@@ -1,4 +1,5 @@
 set(SOURCES 
+  MotionScale.cpp
   ResizingBox.cpp
   PlayerSTrack.cpp
   PlayTracker.cpp
@@ -10,6 +11,7 @@ set(SOURCES
   BoxUtils.cpp
 )
 set(HEADERS
+  MotionScale.h
   LivingBox.h
   PlayerSTrack.h
   PlayTracker.h

@@ -26,6 +26,12 @@ cc_library(
 )
 
 cc_test(
+    name = "motion_scale_test",
+    srcs = ["MotionScaleTest.cpp"],
+    deps = [":play_tracker"],
+)
+
+cc_test(
     name = "resizing_box_test",
     srcs = ["ResizingBoxTest.cpp"],
     deps = [":play_tracker"],
