@@ -154,6 +154,9 @@ struct ILivingBox : virtual public IBasicLivingBox {
  */
 /* clang-format on */
 struct ResizingConfig {
+  // Derived units; identity preserves unscaled callers and historical replay.
+  FloatValue resizing_step{1.0};
+  FloatValue resizing_y_scale{1.0};
   bool resizing_enabled{true};
   FloatValue max_speed_w{0.0};
   FloatValue max_speed_h{0.0};
@@ -208,6 +211,12 @@ struct ResizingConfig {
  */
 /* clang-format on */
 struct TranslatingBoxConfig {
+  FloatValue translation_step{1.0};
+  double motion_frame_scale{
+      1.0}; // Exact conversion retained for live duration edits.
+  FloatValue translation_y_scale{1.0};
+  FloatValue sticky_pixel_scale{1.0};
+  std::optional<BBox> motion_arena;
   bool translation_enabled{true};
   FloatValue max_speed_x{0.0};
   FloatValue max_speed_y{0.0};

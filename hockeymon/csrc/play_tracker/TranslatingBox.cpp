@@ -70,7 +70,8 @@ void TranslatingBox::set_destination(const BBox& dest_box) {
     // Only do this if we aren't super off so that massive movements are still
     // possible in desperate situations
     // TODO: We can cache this computation
-    if (std::abs(total_diff.dx) < config_.arena_box->width() *
+    if (std::abs(total_diff.dx) <
+        config_.motion_arena.value_or(*config_.arena_box).width() *
             kDestinationDistanceToArenaWidthRatioToIgnoreScalingSpeed) {
       x_gaussian = 1.0 -
           std::abs(config_.dynamic_acceleration_scaling *
@@ -145,8 +146,9 @@ void TranslatingBox::set_destination(const BBox& dest_box) {
   }
 
   // Build per-axis accel, allowing stop-delay braking to override input
-  std::optional<FloatValue> accel_x = total_diff.dx;
-  std::optional<FloatValue> accel_y = total_diff.dy;
+  const float step2 = config_.translation_step * config_.translation_step;
+  std::optional<FloatValue> accel_x = total_diff.dx * step2;
+  std::optional<FloatValue> accel_y = total_diff.dy * step2;
 
   if (!is_nonstop()) {
     // Only consider triggering new stop-delays if not already braking on axis
@@ -166,10 +168,12 @@ void TranslatingBox::set_destination(const BBox& dest_box) {
             config_.max_speed_x / kSpeedDiffDirectionAssumeStoppedMaxRatio) {
           state_.current_speed_x = 0.0;
         } else {
-          state_.current_speed_x /= kMaxSpeedDiffDirectionCutRateRatio;
+          state_.current_speed_x *= std::pow(
+              1 / kMaxSpeedDiffDirectionCutRateRatio, config_.translation_step);
         }
         if (config_.stop_translation_on_dir_change) {
-          accel_x = total_diff.dx * 0.25f; // soften abrupt direction reversals
+          accel_x = total_diff.dx * step2 *
+              0.25f; // soften abrupt direction reversals
         }
       }
     }
@@ -190,10 +194,11 @@ void TranslatingBox::set_destination(const BBox& dest_box) {
             config_.max_speed_y / kSpeedDiffDirectionAssumeStoppedMaxRatio) {
           state_.current_speed_y = 0.0;
         } else {
-          state_.current_speed_y /= kMaxSpeedDiffDirectionCutRateRatio;
+          state_.current_speed_y *= std::pow(
+              1 / kMaxSpeedDiffDirectionCutRateRatio, config_.translation_step);
         }
         if (config_.stop_translation_on_dir_change) {
-          accel_y = total_diff.dy * 0.25f;
+          accel_y = total_diff.dy * step2 * 0.25f;
         }
       }
     }
@@ -256,7 +261,9 @@ void TranslatingBox::set_destination(const BBox& dest_box) {
   adjust_speed(accel_x, accel_y, /*scale_constraints=*/x_gaussian);
 
   // Time-to-destination speed limiting (per-axis)
-  auto limit_speed_ttg = [&](FloatValue& v, const FloatValue dist) {
+  auto limit_speed_ttg = [&](FloatValue& v,
+                             const FloatValue dist,
+                             const FloatValue axis_scale) {
     if (config_.time_to_dest_speed_limit_frames > 0) {
       const FloatValue sgn = sign(dist);
       if (sgn != 0.0f) {
@@ -274,7 +281,8 @@ void TranslatingBox::set_destination(const BBox& dest_box) {
           }
           v = v1;
           if (config_.time_to_dest_stop_speed_threshold > 0.0f) {
-            const FloatValue thresh = config_.time_to_dest_stop_speed_threshold;
+            const FloatValue thresh =
+                config_.time_to_dest_stop_speed_threshold * axis_scale;
             if (std::abs(dist) <=
                     thresh * static_cast<FloatValue>(config_.time_to_dest_speed_limit_frames) &&
                 std::abs(v) <= thresh) {
@@ -285,8 +293,9 @@ void TranslatingBox::set_destination(const BBox& dest_box) {
       }
     }
   };
-  limit_speed_ttg(state_.current_speed_x, total_diff.dx);
-  limit_speed_ttg(state_.current_speed_y, total_diff.dy);
+  limit_speed_ttg(state_.current_speed_x, total_diff.dx, 1);
+  limit_speed_ttg(
+      state_.current_speed_y, total_diff.dy, config_.translation_y_scale);
 
   // Clamp overshoot during braking to avoid reversing direction
   if (state_.stop_delay_x && *state_.stop_delay_x != 0) {
@@ -393,11 +402,13 @@ void TranslatingBox::on_new_position() {
       shift_box_to_edge(bounding_box(), *config_.arena_box);
   if (shift_result.was_shifted_x) {
     // Abrupt slow-down at the edge: keep immediate halving rather than braking
-    state_.current_speed_x /= kMaxSpeedDiffDirectionCutRateRatio;
+    state_.current_speed_x *= std::pow(
+        1 / kMaxSpeedDiffDirectionCutRateRatio, config_.translation_step);
   }
   if (shift_result.was_shifted_y) {
     // Abrupt slow-down at the edge: keep immediate halving rather than braking
-    state_.current_speed_y /= kMaxSpeedDiffDirectionCutRateRatio;
+    state_.current_speed_y *= std::pow(
+        1 / kMaxSpeedDiffDirectionCutRateRatio, config_.translation_step);
   }
   if (shift_result.was_shifted_x || shift_result.was_shifted_y) {
     set_bbox(shift_result.bbox);
@@ -541,8 +552,11 @@ FloatValue TranslatingBox::get_gaussian_y_about_width_center(
     return 1.0;
   }
   // return 1.0;
-  x = clamp(x, gasussian_clamp_lr->first, gasussian_clamp_lr->second);
-  const FloatValue center_x = config_.arena_box->center().x;
+  x = config_.motion_arena
+      ? clamp(x, config_.motion_arena->left, config_.motion_arena->right)
+      : clamp(x, gasussian_clamp_lr->first, gasussian_clamp_lr->second);
+  const auto arena = config_.motion_arena.value_or(*config_.arena_box);
+  const FloatValue center_x = arena.center().x;
   if (x < center_x) {
     x = -(center_x - x);
   } else if (x > center_x) {
@@ -551,7 +565,7 @@ FloatValue TranslatingBox::get_gaussian_y_about_width_center(
     return 1.0;
   }
   // Just simple linear scaling
-  return 1 - x / center_x;
+  return 1 - x / (config_.motion_arena ? arena.width() / 2 : center_x);
 }
 
 std::tuple<FloatValue, FloatValue> TranslatingBox::
@@ -560,10 +574,11 @@ std::tuple<FloatValue, FloatValue> TranslatingBox::
   const FloatValue gaussian_factor =
       1.0 - get_gaussian_y_about_width_center(bbox.center().x);
   constexpr FloatValue kGaussianMult = 6.0;
-  const FloatValue gaussian_add = gaussian_factor * kGaussianMult;
+  const FloatValue gaussian_add =
+      gaussian_factor * kGaussianMult * config_.sticky_pixel_scale;
 
-  const FloatValue max_sticky_size =
-      config_.max_speed_x * config_.sticky_translation_gaussian_mult +
+  const FloatValue max_sticky_size = config_.max_speed_x /
+          config_.translation_step * config_.sticky_translation_gaussian_mult +
       gaussian_add;
   FloatValue sticky_size =
       bbox.width() / config_.sticky_size_ratio_to_frame_width;
@@ -580,7 +595,8 @@ std::tuple<FloatValue, FloatValue> TranslatingBox::
 
 FloatValue TranslatingBox::get_sticky_translation_distance(
     const PointDiff& offset) const {
-  return norm(offset);
+  // The sticky radius is expressed in horizontal reference-pixel units.
+  return norm(PointDiff{offset.dx, offset.dy / config_.translation_y_scale});
 }
 
 static FloatValue adjusted_horizontal_distance_from_edge(
@@ -639,7 +655,16 @@ FloatValue TranslatingBox::get_arena_edge_center_position_scale() const {
   const BBox bbox = bounding_box();
   ;
   FloatValue ratio = get_arena_edge_point_position_scale(
-      bbox.center(), *config_.arena_box, config_.arena_angle_from_vertical);
+      config_.motion_arena
+          ? Point{bbox.center().x, (bbox.center().y - config_.motion_arena->top) / config_.translation_y_scale}
+          : bbox.center(),
+      config_.motion_arena ? BBox(
+                                 config_.motion_arena->left,
+                                 0,
+                                 config_.motion_arena->right,
+                                 config_.motion_arena->height() / config_.translation_y_scale)
+                           : *config_.arena_box,
+      config_.arena_angle_from_vertical);
   // std::cout << "X Scale Ratio: " << ratio << "\n";
   return ratio;
 }

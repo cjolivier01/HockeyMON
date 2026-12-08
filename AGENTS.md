@@ -130,3 +130,9 @@
 - `hmlib/models/detector_selection.py` owns the pinned iter-487500 `hockey-roles` profile, input geometry and role indices. Camera role exclusions apply only to framing subjects; published tracks remain intact. The shared desktop/runtime bindings and role overlays are documented in `docs/hockey-roles-detector.md`.
 
 `hmlib/runtime_controls.py` migrates legacy UI/AMD aliases per input layer. `rink.camera.motion_overrides` owns absolute translation limits and box targets in native units; zero inherits existing tuning. Both Python and C++ movers receive these before construction, without requiring the desktop. Keep the mapping synchronized with HStream’s `common/RuntimeControlConfig`.
+
+- `hockeymon/csrc/play_tracker/MotionScale.*` supplies native reference-rink/FPS
+  conversion and derived units for pan, zoom and breakaway motion. Snapshot
+  schema 2 persists those units; schema 1 retains identity behavior. The shared
+  baseline owns `rink.camera.motion_reference`. See `docs/camera-motion-scaling.md`
+  for the native caller contract and the separate Python configurator boundary.
