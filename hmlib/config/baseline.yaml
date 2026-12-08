@@ -995,12 +995,12 @@ rink:
     # Minimum height for the aspect-ratio follower box, as a fraction of play height.
     # Smaller values allow more zoom-in.
     # Reference units for all camera pixel and frame-count tuning. Approximate
-    # historical 8000x2750 panorama minus 15% non-rink margin, at 30 FPS.
+    # historical 8000x2750 panorama minus 15% non-rink margin, at 29.97 FPS.
     # Actual scaling uses the unpadded rink-mask extents, never the canvas size.
     motion_reference:
       width: 6800.0
       height: 2337.5
-      fps: 30.0
+      fps: 29.97
     follower_box_min_height_ratio: 0.2
     # How readily the play-tracking camera zooms in. 25 preserves the native
     # 8%/10% sticky shrink thresholds; larger values zoom in sooner.
