@@ -70,11 +70,25 @@ struct PlayDetectorConfig {
   int overshoot_stop_delay_count{0};
 };
 
+// One considered track's contribution to the breakaway vote.
+struct TrackMotion {
+  size_t tracking_id{0};
+  Point center{0.0f, 0.0f};
+  // Per processed frame, as compared with min_considered_group_velocity.
+  PointDiff velocity{0.0f, 0.0f};
+};
+
 struct PlayDetectorResults {
   // Center of the object that is farthest forward in the breakaway (logically
   // the one that we think most likely has the puck/ball)
   std::optional<Point> breakaway_edge_center;
   std::optional<BBox> breakaway_target_bbox;
+  // The vote behind the decision, for diagnostics: every considered track, and
+  // how many of them move fast enough in each direction to count. A breakaway
+  // needs one of the counts to exceed group_ratio_threshold of motions.size().
+  std::vector<TrackMotion> motions;
+  size_t moving_right{0};
+  size_t moving_left{0};
 };
 
 class PlayDetector {
@@ -83,11 +97,26 @@ class PlayDetector {
   using Velocity = PointDiff;
 
  public:
+  // Fewer considered tracks than this never make a breakaway.
+  static constexpr size_t kMinTracks = 4;
+
   PlayDetector(const PlayDetectorConfig& config, IBreakawayAdjuster* adjuster);
 
   // Live tuning setters (overrides)
   void set_overshoot_stop_delay_count(int v);
   void set_overshoot_scale_speed_ratio(float v);
+  // Live tuning of when a breakaway is declared and how hard the camera chases
+  // it. Track histories are kept. Throws std::invalid_argument for values the
+  // snapshot validator would reject.
+  void set_detection(
+      float min_considered_group_velocity,
+      float group_ratio_threshold,
+      float group_velocity_speed_ratio,
+      float scale_speed_constraints,
+      size_t nonstop_delay_count);
+  const PlayDetectorConfig& config() const {
+    return config_;
+  }
 
   PlayDetectorResults forward(
       size_t frame_id,
@@ -100,7 +129,7 @@ class PlayDetector {
   void reset();
 
  private:
-  const PlayDetectorConfig config_;
+  PlayDetectorConfig config_;
   IBreakawayAdjuster* adjuster_;
 
   // Overrides (if set) for live tuning

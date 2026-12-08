@@ -175,6 +175,8 @@ void LivingBox::set_destination(const BBox& dest_box) {
   }
   // std::cout << name() << ": set_destination: " << destination_box <<
   // std::endl;
+  trace_destination_ = destination_box;
+  trace_valid_ = true;
   ResizingBox::set_destination(destination_box);
   TranslatingBox::set_destination(destination_box);
 }

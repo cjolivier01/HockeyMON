@@ -4,6 +4,7 @@
 
 #include <cmath>
 #include <iostream>
+#include <limits>
 #include <sstream>
 #include <stdexcept>
 
@@ -239,6 +240,39 @@ int main() {
         std::pow(.7, 30),
         1e-8,
         "damping per second");
+    // The overshoot ratio's control goes to two, and a checkpoint accepts any
+    // nonnegative ratio. One above one converts the same way.
+    Near(
+        std::pow(scale.Damping(1.25), 60),
+        std::pow(1.25, 30),
+        1e-3,
+        "a ratio above one per second");
+    Check(
+        scale.Damping(0) == 0 && scale.Damping(1) == 1,
+        "the ends of damping");
+    for (const double refused :
+         {-0.1,
+          std::numeric_limits<double>::quiet_NaN(),
+          std::numeric_limits<double>::infinity()}) {
+      bool thrown = false;
+      try {
+        scale.Damping(refused);
+      } catch (const std::invalid_argument&) {
+        thrown = true;
+      }
+      Check(thrown, "a negative or non-finite ratio is refused");
+    }
+    {
+      // A configured ratio above one starts a scaled tracker.
+      auto fast = Reference();
+      fast.play_detector.overshoot_scale_speed_ratio = 1.25;
+      ScaleCameraMotion(fast, scale, rink, rink);
+      Near(
+          std::pow(fast.play_detector.overshoot_scale_speed_ratio, 60),
+          std::pow(1.25, 30),
+          1e-3,
+          "a configured ratio above one");
+    }
     PlayTracker tracker(rink, c);
     const auto saved = serialize_snapshot(tracker.snapshot());
     Check(

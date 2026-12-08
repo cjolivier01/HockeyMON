@@ -26,6 +26,21 @@ inline constexpr bool is_zero(const FloatValue& f) {
   return std::abs(f) < 1e-6;
 }
 
+// What the last forward() steered by, for diagnostics. It is not part of a
+// snapshot and never feeds back into motion.
+struct LivingBoxTrace {
+  // False until the box has stepped, for example right after a restore.
+  bool valid{false};
+  // The destination after this box's own scaling and arena clamp.
+  BBox destination;
+  // Where the pan freeze test saw the destination centre. An axis held against
+  // the arena edge is ignored by the test and reads the box's own centre.
+  Point pan_target{0.0f, 0.0f};
+  // False while the test is skipped: no hold configured, or a breakaway
+  // catch-up window is running.
+  bool pan_hold_tested{false};
+};
+
 /* clang-format off */
 /**
  *  _____ ____              _      _      _         _             ____
@@ -83,6 +98,11 @@ struct ILivingBox : virtual public IBasicLivingBox {
 
   virtual GrowShrink get_grow_shrink_wh(const BBox& bbox) const = 0;
   virtual std::tuple<FloatValue, FloatValue> get_sticky_translation_sizes() const = 0;
+  // The pan freeze test's measure of an offset between the box centre and its
+  // destination centre, comparable with get_sticky_translation_sizes().
+  virtual FloatValue get_sticky_translation_distance(
+      const PointDiff& offset) const = 0;
+  virtual LivingBoxTrace get_trace() const = 0;
 
   // virtual const AllLivingBoxConfig& get_config() const = 0;
 

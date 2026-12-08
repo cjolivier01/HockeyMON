@@ -1256,6 +1256,11 @@ camera_experiments:
     Overshoot_Stop_Delay_Frames: 0
     Post_Nonstop_Stop_Delay_Frames: 0
     Overshoot_Speed_Ratio_x100: 0
+    Breakaway_Skater_Speed_x10: 30
+    Breakaway_Group_Share_x100: 50
+    Breakaway_Catch_Up_Gain_x100: 30
+    Breakaway_Speed_Limit_Scale_x10: 30
+    Breakaway_Nonstop_Frames: 2
     Max_Speed_X_x10: 0
     Max_Speed_Y_x10: 0
     Max_Accel_X_x10: 0
