@@ -102,8 +102,15 @@ void ScaleCameraMotion(
     b.max_accel_h = s.AccelY(b.max_accel_h);
     b.min_width = Finite(b.min_width * s.x);
     b.min_height = Finite(b.min_height * s.y);
-    b.max_width = std::min(Finite(b.max_width * s.x), crop.width());
-    b.max_height = std::min(Finite(b.max_height * s.y), crop.height());
+    // The widest shot is bound by the picture, not by the rink, so these two
+    // are image pixels and are only clamped here. Converting them from the
+    // reference instead would pin the frame to the rink's own height, and a
+    // fixed aspect ratio turns that into a narrower frame: a 2520-pixel rink
+    // in a 2991-pixel canvas loses 16% of the horizontal field of view and
+    // cuts the goal off the end of a 16:9 crop. Zero keeps meaning "the
+    // arena box".
+    b.max_width = std::min(Finite(b.max_width), crop.width());
+    b.max_height = std::min(Finite(b.max_height), crop.height());
     b.stop_translation_on_dir_change_delay =
         s.Duration(b.stop_translation_on_dir_change_delay);
     b.cancel_stop_hysteresis_frames =

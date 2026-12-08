@@ -25,6 +25,10 @@ struct MotionScale {
 
 // Apply exactly once, after resolving all reference-unit overrides. Crop limits
 // stay in image coordinates; motion geometry uses the unpadded rink bounds.
+// `min_width`/`min_height` are reference pixels and are converted, because how
+// tight the camera may zoom belongs to the ice. `max_width`/`max_height` are
+// image pixels and are only clamped, because how wide it may go belongs to the
+// picture the crop is taken from.
 void ScaleCameraMotion(
     PlayTrackerConfig& config,
     const MotionScale& scale,
