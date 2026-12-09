@@ -1077,8 +1077,34 @@ rink:
     # Cooldown frames after a stop-delay finishes/cancels before another can start
     stop_delay_cooldown_frames: 2
     # When increasing speed toward destination, enforce a minimum number of frames
-    # to reach the target along that axis (0 disables)
-    time_to_dest_speed_limit_frames: 20
+    # to reach the target along that axis (0 disables). Reference frames, so
+    # this is 0.40 seconds at any cadence.
+    #
+    # `TranslatingBox` caps speed at distance divided by this, separately from
+    # max_speed_x, and the cap is the lower of the two for any distance under
+    # frames x max_speed_x -- 612 reference pixels for the Program crop and
+    # 918 for the fast box, which on a full-size rink are about 970 and 1460
+    # actual pixels. Camera-to-destination offsets are well inside that almost
+    # always, so this cap and not the speed ceiling is what sets the camera's
+    # approach speed nearly all the time, and shortening it loosens the whole
+    # approach rather than unlocking anything rush-specific. It shows up on a
+    # rush because that is where the camera has furthest to travel and where
+    # falling behind is visible.
+    #
+    # The breakaway catch-up does not change this. The detector asks for three
+    # times the speed ceiling, but the box's own step re-clamps to max_speed_x
+    # on the same tick before anything moves, so the fast box's largest step is
+    # the same with a breakaway as without -- measured at 60.78 px on this
+    # rink at 59.94 FPS, with no frame above it in two full runs of
+    # caha-sdia-oilers.
+    #
+    # Before camera units were normalized this was 20 frames of whatever the
+    # source ran at, so a 59.94 FPS recording aimed to arrive in 0.334 s;
+    # conversion to a duration made that 0.667 s and the camera stopped
+    # leading a rush at all, sitting on the middle of the pack instead of
+    # ahead of it. The cost of shortening it is a larger stop jerk: the last
+    # moving frame before the pan freeze goes from 10.1 to 16.9 px.
+    time_to_dest_speed_limit_frames: 12
     # When time-to-dest limiting is active, snap to zero below this speed (px/frame)
     time_to_dest_stop_speed_threshold: 0.25
 
@@ -1112,8 +1138,30 @@ rink:
     # Configuration for breakaways
     #
     breakaway_detection:
-      # Group velocities less than this are ignored
-      min_considered_group_velocity: 3.0
+      # Group velocities less than this are ignored. Reference pixels per
+      # reference frame, converted to this rink and cadence.
+      #
+      # At 3.0 the detector fires on a fifth of settled frames, which pans the
+      # camera while the play is not going anywhere. 4.5 cuts that to 8.9%
+      # while rush frames only fall from 92% to 85%, so the pan it removes is
+      # almost entirely the spurious kind. Pairs with the shorter
+      # time-to-destination above: that one buys back the camera's willingness
+      # to travel on a rush, this one keeps it from spending that willingness
+      # on settled play. Neither alone is an improvement.
+      #
+      # The raise itself is 50% on both backends: `SpeedX` multiplies 3.0 and
+      # 4.5 by the same factor, and hmlib does not convert at all. What
+      # differs is the threshold each one ends up enforcing. Native converts,
+      # so 4.5 reference is 3.58 px/frame on a full-size rink at 59.94 FPS,
+      # about 1.2 m/s; hmlib enforces 4.5 px/frame of whatever the source
+      # runs at. Against the pre-normalization native camera, which used 3.0
+      # raw, the new effective threshold is 19% higher -- that comparison is
+      # the one the measurements above were made against, not the 50%.
+      # `hmlib/config/camera/live_barn.yaml` sets 4.0, which used to tighten
+      # the detector and now loosens it. Unlike the time-to-destination
+      # above, which Python converts the same way native does, this key does
+      # not mean the same thing on both backends.
+      min_considered_group_velocity: 4.5
       # What ratio of tracked players must be all reacting
       # to a breakaway?
       group_ratio_threshold: 0.5
@@ -1295,7 +1343,9 @@ camera_experiments:
     Overshoot_Stop_Delay_Frames: 0
     Post_Nonstop_Stop_Delay_Frames: 0
     Overshoot_Speed_Ratio_x100: 0
-    Breakaway_Skater_Speed_x10: 30
+    # Restates min_considered_group_velocity above in this slider's units, so
+    # a dialog opened without a main window starts where Program runs.
+    Breakaway_Skater_Speed_x10: 45
     Breakaway_Group_Share_x100: 50
     Breakaway_Catch_Up_Gain_x100: 30
     Breakaway_Speed_Limit_Scale_x10: 30
