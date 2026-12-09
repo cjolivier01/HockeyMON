@@ -1333,27 +1333,11 @@ camera_experiments:
     Players: false
     Cluster: false
     Breakaway: true
-  controls:
-    Zoom_In_Aggressiveness: 25
-    Stop_Direction_Change_Delay_Frames: 0
-    Cancel_Stop_On_Opposite_Direction: 0
-    Stop_Cancel_Hysteresis_Frames: 0
-    Stop_Delay_Cooldown_Frames: 0
-    Time_To_Dest_Speed_Limit_Frames: 0
-    Overshoot_Stop_Delay_Frames: 0
-    Post_Nonstop_Stop_Delay_Frames: 0
-    Overshoot_Speed_Ratio_x100: 0
-    # Restates min_considered_group_velocity above in this slider's units, so
-    # a dialog opened without a main window starts where Program runs.
-    Breakaway_Skater_Speed_x10: 45
-    Breakaway_Group_Share_x100: 50
-    Breakaway_Catch_Up_Gain_x100: 30
-    Breakaway_Speed_Limit_Scale_x10: 30
-    Breakaway_Nonstop_Frames: 2
-    Max_Speed_X_x10: 0
-    Max_Speed_Y_x10: 0
-    Max_Accel_X_x10: 0
-    Max_Accel_Y_x10: 0
-    Ignore_Largest_Count: 0
-    Ignore_Oversized_Players: 0
-    Oversized_Player_Percent: 50
+  # Camera Experiments parameter overrides have no defaults of their own.
+  # Each one opens at the camera's current configuration: Qt passes the
+  # main window's live control values into the dialog and the browser
+  # reads the rendered Program Controls form by data-qt-control-id. With
+  # no form to read, both resolve every control from the canonical
+  # rink.camera / rink.tracking key it maps to, scaled into the units its
+  # slider shows. The control list itself comes from CameraControlSpecs.h,
+  # so there is nothing to restate here.
