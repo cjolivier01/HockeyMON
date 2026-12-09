@@ -1221,6 +1221,8 @@ output:
 # Independent Camera Experiments dialog preferences, shared by Qt and browser.
 camera_experiments:
   client_timeout_ms: 120000
+  recording_version: latest
+  trajectory_mode: current
   media_kind: original-cameras
   start_seconds: 0
   duration_seconds: 10
