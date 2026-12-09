@@ -193,11 +193,69 @@ void AnisotropicStickyHold() {
         "Unequal axis geometry must restore with the same projection validation");
   }
 }
+void SizeLimitsAreImagePixels() {
+  // The widest shot is bound by the picture, not by the ice. Converting these
+  // two from the reference instead pins the frame to the rink's own height,
+  // and a fixed aspect ratio turns that into a narrower frame: on a 2520-tall
+  // rink in a 2991-tall canvas the widest 16:9 crop falls from 5317 to 4480
+  // and the goal leaves the end of the frame.
+  // The geometry here is not that game's. This test writes the canvas into
+  // the limits, the way the caller now does, and against a rink larger than
+  // the reference the old conversion then saturated at the same clamp and the
+  // case could not fail. A rink smaller than the reference on both axes —
+  // a 7680 x 2160 stitch with a 1800-pixel rink — separates them.
+  const BBox rink(600, 200, 5600, 2000); // 5000 x 1800: s.x = 0.735, s.y = 0.770
+  const BBox canvas(0, 0, 7680, 2160);
+  const auto units =
+      MotionScale::FromReference(rink, 60000.0 / 1001, 6800, 2337.5, 30);
+  auto canvas_sized = Reference();
+  canvas_sized.living_boxes[0].max_width = canvas.width();
+  canvas_sized.living_boxes[0].max_height = canvas.height();
+  ScaleCameraMotion(canvas_sized, units, rink, canvas);
+  const auto& limited = canvas_sized.living_boxes[0];
+  Near(limited.max_width, canvas.width(), 1e-3, "widest frame follows the picture");
+  Near(
+      limited.max_height,
+      canvas.height(),
+      1e-3,
+      "tallest frame follows the picture");
+  // Converting these from the reference would give 5647 x 1663 here, and the
+  // follower's fixed aspect would turn that into a 2956-pixel-wide frame
+  // against the 3840 the picture allows.
+  Check(
+      limited.max_height * 16 / 9 > 3800,
+      "widest 16:9 frame must not shrink to the rink's height");
+  auto oversized = Reference();
+  oversized.living_boxes[0].max_width = 99000;
+  oversized.living_boxes[0].max_height = 99000;
+  ScaleCameraMotion(oversized, units, rink, canvas);
+  Near(
+      oversized.living_boxes[0].max_width,
+      canvas.width(),
+      1e-3,
+      "a limit past the picture is clamped");
+  auto unset = Reference();
+  unset.living_boxes[0].max_width = 0;
+  unset.living_boxes[0].max_height = 0;
+  ScaleCameraMotion(unset, units, rink, canvas);
+  Check(
+      unset.living_boxes[0].max_width == 0 &&
+          unset.living_boxes[0].max_height == 0,
+      "zero still means the arena box");
+  // The minimum stays reference pixels: how tight the camera may zoom is a
+  // fraction of the ice, not of whatever padding the canvas carries.
+  Near(
+      unset.living_boxes[0].min_height,
+      200 * rink.height() / 2337.5,
+      1e-3,
+      "tightest frame follows the rink");
+}
 } // namespace
 int main() {
   try {
     Padding();
     AnisotropicStickyHold();
+    SizeLimitsAreImagePixels();
     const auto reference = Trajectory(30, 1, 0);
     for (double fps : {15., 30., 60., 120.}) {
       for (double spatial : {.5, 1., 2.}) {

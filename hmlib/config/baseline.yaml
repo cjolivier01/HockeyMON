@@ -996,7 +996,11 @@ rink:
     # Smaller values allow more zoom-in.
     # Reference units for all camera pixel and frame-count tuning. Approximate
     # historical 8000x2750 panorama minus 15% non-rink margin, at 29.97 FPS.
-    # Actual scaling uses the unpadded rink-mask extents, never the canvas size.
+    # Motion tuning scales by the unpadded rink-mask extents, never the canvas
+    # size, so canvas padding cannot change how fast the camera moves. The
+    # widest and tightest frame are not motion tuning: the widest follows the
+    # permissible camera arena, which keeps the full source height, and the
+    # tightest follows the rink.
     motion_reference:
       width: 6800.0
       height: 2337.5
@@ -1007,10 +1011,43 @@ rink:
     zoom_in_aggressiveness: 25
     crop_image: true
     pre_clip: true
-    max_speed_ratio_x: 1.0
-    max_speed_ratio_y: 1.0
-    max_accel_ratio_x: 1.0
-    max_accel_ratio_y: 1.0
+    # Multipliers on the camera speed and acceleration the arena and camera
+    # profile above produce. They are applied in reference units, before the
+    # conversion to this rink and frame rate, so the response they set is the
+    # same physical speed and acceleration at any cadence.
+    #
+    # The reference tuning on its own is slower than a hockey rush: at 1.0 the
+    # camera reverses too slowly to follow a shot, sails past it, and on
+    # caha-sdia-oilers leaves the goal outside the frame for 2.0 seconds of
+    # the fifteen around a shot at 19:36.
+    #
+    # Both numbers were chosen by measurement, not derived. For scale, the
+    # factor that would put horizontal acceleration back where that 59.94 FPS
+    # recording had it before the units were normalized is 2.52 on this rink,
+    # and 2.10 for speed; the vertical figures are 3.71 and 2.31, because the
+    # rink is much closer to the reference in height than in width. One pair
+    # of numbers cannot restore both axes, and restoring them is not the goal:
+    # 1.5 and 2.5 are what measured best. Raising speed further stops helping,
+    # because the pan hold is derived from it and widens with it.
+    #
+    # Replaying caha-sdia-oilers from its telemetry, 1.5 and 2.5 keep the net
+    # framed through the whole shot, clip the group of players on 21.7% of
+    # frames against 26.3% before normalization, and hold the camera still for
+    # 57.3% of the game against 57.9%, at the same average zoom.
+    #
+    # A 29.97 FPS recording now gets the same physical camera as a 59.94 one,
+    # where before normalization it got half the speed and a quarter of the
+    # acceleration. That is the point of the conversion, but it is a change
+    # and no 29.97 recording was measured. HockeyMON's Python camera reads
+    # these four keys too; it normalizes frame rate the same way but scales
+    # by the square of the image width where this path scales by the rink
+    # extent once, so the same multiplier does not land identically there.
+    # Its hmlib/camera/play_tracker.py also still defaults all four to 1.0 in
+    # code, which no longer matches this file.
+    max_speed_ratio_x: 1.5
+    max_speed_ratio_y: 1.5
+    max_accel_ratio_x: 2.5
+    max_accel_ratio_y: 2.5
     # Absolute translation overrides after camera/arena tuning and ratios.
     # Zero inherits the configured limit. Target switches also apply to live edits.
     motion_overrides:
