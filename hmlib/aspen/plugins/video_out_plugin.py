@@ -13,7 +13,7 @@ from hmlib.log import logger
 from hmlib.ui.output_cadence import OutputCadence, recording_fps
 from hmlib.utils.gpu import unwrap_tensor
 from hmlib.utils.image import make_channels_last, resize_image, to_uint8_image
-from hmlib.utils.path import add_prefix_to_filename
+from hmlib.utils.output_label import add_output_label
 from hmlib.video.bitrate import select_source_bitrate_density
 from hmlib.video.encoder_dimensions import stitched_archive_dimensions
 from hmlib.video.video_out import VideoOutput
@@ -157,7 +157,7 @@ class VideoOutPlugin(Plugin):
         if isinstance(shared, dict):
             label = shared.get("output_label") or shared.get("label")
         if label:
-            out_path = str(add_prefix_to_filename(out_path, str(label)))
+            out_path = str(add_output_label(out_path, str(label)))
         return str(out_path)
 
     def _resolve_fps(self, context: dict[str, Any]) -> float:

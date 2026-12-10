@@ -21,7 +21,7 @@ from hmlib.utils.finalization import finalize_resources
 from hmlib.utils.gpu import cuda_stream_scope
 from hmlib.utils.image import make_channels_first
 from hmlib.utils.iterators import CachedIterator
-from hmlib.utils.path import add_prefix_to_filename
+from hmlib.utils.output_label import add_output_label
 from hmlib.utils.progress_bar import (
     ProgressBar,
     build_aspen_graph_renderable,
@@ -720,7 +720,7 @@ def run_mmtrack(
                 pose_name = "pose.csv"
                 label = config.get("label") or config.get("output_label")
                 if label:
-                    pose_name = str(add_prefix_to_filename(pose_name, str(label)))
+                    pose_name = str(add_output_label(pose_name, str(label)))
                 (Path(work_dir) / pose_name).touch(exist_ok=True)
 
             actions.append(("pose output", finalize_pose_file))

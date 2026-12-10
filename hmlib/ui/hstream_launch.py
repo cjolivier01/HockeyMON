@@ -52,6 +52,7 @@ def parser() -> argparse.ArgumentParser:
     result.add_argument("--resolve-initial-sources", action="store_true")
     result.add_argument("-g", "--game-id")
     result.add_argument("-c", "--config", action="append", default=[])
+    result.add_argument("--output-label", "--label")
     result.add_argument("--options", action="append", default=[])
     result.add_argument("--enable-sources", default="URI-MULTIPLE")
     result.add_argument("--enable-sinks", default="RENDER")
@@ -466,6 +467,7 @@ def make_plan(
                 "runtime.gpu_memory_profile",
             )
         ) and key not in {
+            "output.label",
             "game.home_is_dark",
             "pipeline.hmplaycropper.plot-player-tracking",
             "pipeline.hmstitcher.properties.high-bit-depth",
@@ -574,6 +576,22 @@ def make_plan(
             set_path(config, "video_out." + key, sink in sinks)
         if not sinks:
             sinks.add("FAKE")
+    from hmlib.utils.output_label import resolve_label
+
+    chosen_label = resolve_label(
+        config,
+        (
+            args.output_label
+            if args.output_label is not None
+            else (initial_args.output_label if initial_args else None)
+        ),
+        initial_args.label if initial_args else None,
+    )
+    set_path(config, "output.label", chosen_label)
+    if args.output_label is not None:
+        explicit = strip_options(explicit, {"--label", "--output-label"})
+        explicit += ["--output-label", chosen_label]
+
     from hmlib.ui.shared_analytics import translate_shared_analytics
 
     config_directory = (

@@ -309,7 +309,7 @@ def should_integrate_with_pipeline_and_keep_failed_shutdown_incomplete(
     else:
         artifacts = run_mmtrack(None, cfg, Loader(), None, device=device, no_cuda_streams=True)
         path = artifacts.telemetry_path
-        assert artifacts.supplementary_paths == (tmp_path / "variant_custom_pose.csv",)
+        assert artifacts.supplementary_paths == (tmp_path / "custom_pose--variant.csv",)
         assert (tmp_path / "variant_pose.csv").read_text() == "previous run pose"
     with read_database(path) as db:
         assert db.execute("SELECT completed FROM runs").fetchone()[0] == 0

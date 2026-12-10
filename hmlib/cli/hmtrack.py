@@ -35,11 +35,10 @@ from hmlib.config import (
 from hmlib.hm_opts import _get_baseline_runtime_config, copy_opts, hm_opts, preferred_arg
 from hmlib.log import get_root_logger, logger
 from hmlib.utils.finalization import finalize_resources
+from hmlib.utils.output_label import add_output_label, resolve_label
 from hmlib.utils.output_publication import artifact_name, publish_artifacts
 from hmlib.utils.path import (
     add_game_id_prefix_to_filename,
-    add_prefix_to_filename,
-    add_suffix_to_filename,
 )
 from hmlib.utils.pipeline import get_pipeline_item, update_pipeline_item
 
@@ -984,8 +983,10 @@ def _with_audio_output_path(path: str) -> str:
     if not path:
         return path
     p = Path(str(path))
-    if not p.stem.endswith("-with-audio"):
-        p = Path(add_suffix_to_filename(p, "-with-audio"))
+    tail = re.search(r"(?:--[A-Za-z0-9_]+)?(?:-[0-9]+)?$", p.stem)
+    base = p.stem[: tail.start()]
+    if not base.endswith("-with-audio"):
+        p = p.with_name(base + "-with-audio" + tail[0] + p.suffix)
     if p.suffix.lower() == ".mkv":
         p = p.with_suffix(".mp4")
     return str(p)
@@ -1436,7 +1437,7 @@ def _run_experiment(
 
         work_dir = os.path.join(".", "output_workdirs", variant_args.game_id)
         base_out = _resolve_base_output_path(variant_config, work_dir)
-        out_path = str(add_prefix_to_filename(base_out, safe_label))
+        out_path = str(add_output_label(base_out, safe_label))
         if os.path.exists(out_path):
             variant_outputs.append(out_path)
         else:
@@ -1613,6 +1614,8 @@ def _main(args, num_gpu):
         cudnn.benchmark = True
 
         game_config = args.game_config
+        args.output_label = resolve_label(game_config, args.output_label, args.label)
+        args.label = args.output_label
 
         dataloader = MultiDatasetWrapper(forgive_missing_attributes=["fps"])
 
@@ -2487,19 +2490,15 @@ def _main(args, num_gpu):
         if not args.no_save_video:
             output_video_path = _resolve_base_output_path(game_config, results_folder)
 
-        output_label = args.output_label or args.label
+        output_label = args.output_label
         if output_label and output_video_path:
             try:
-                output_video_path = str(
-                    add_prefix_to_filename(output_video_path, str(output_label))
-                )
+                output_video_path = str(add_output_label(output_video_path, str(output_label)))
             except (OSError, TypeError, ValueError) as error:
                 raise ValueError("Could not apply the recording label") from error
         if output_label and args.output_video:
             try:
-                args.output_video = str(
-                    add_prefix_to_filename(args.output_video, str(output_label))
-                )
+                args.output_video = str(add_output_label(args.output_video, str(output_label)))
             except (OSError, TypeError, ValueError) as error:
                 raise ValueError("Could not apply the requested output label") from error
 
@@ -2643,6 +2642,7 @@ def _main(args, num_gpu):
         supplementary_paths=supplementary_paths,
         recorded_output_paths=recorded_output_paths,
         recorded_output_kinds=recorded_output_kinds,
+        output_label=args.output_label,
     )
     logger.info("Completed")
     return telemetry_path
@@ -2659,6 +2659,7 @@ def _deploy_output_artifacts(
     supplementary_paths: tuple[Path, ...] = (),
     recorded_output_paths: tuple[Path, ...] | None = None,
     recorded_output_kinds: tuple[tuple[Path, str], ...] = (),
+    output_label: str = "",
 ) -> Path | None:
     """Publish a completed run with one suffix for its video, CSVs, and rink mask."""
     output_kinds = {path.resolve(): kind for path, kind in recorded_output_kinds}
@@ -2673,10 +2674,15 @@ def _deploy_output_artifacts(
             for name, path in sources.items()
             if Path(path).resolve() in output_kinds
         }
-        return publish_artifacts(sources, directory, kinds=kinds, **kwargs)
+        return publish_artifacts(
+            sources, directory, kinds=kinds, output_label=output_label, **kwargs
+        )
 
     sources = {}
-    if target_deploy_dir:
+    if target_deploy_dir and recorded_output_paths is None and not supplementary_paths:
+        # Legacy callers without a recording receipt discover loose companions.
+        # A current run's receipt is authoritative even when it has no database
+        # or companions; never relabel stale files from a reused work directory.
         sources = {
             path.name: path
             for path in sorted(Path(results_folder).iterdir())
@@ -2715,8 +2721,8 @@ def _deploy_output_artifacts(
     if source_video is not None and not source_video.is_file():
         source_video = None
     if source_video is not None and output_video:
-        destination = Path(output_video)
-        match = re.search(r"-(\d+)$", destination.stem)
+        destination = Path(add_output_label(output_video, output_label))
+        match = re.search(r"(?<!-)-(\d+)$", destination.stem)
         if match is None:
             # An unnumbered requested basename still needs an immutable run
             # suffix: bare rink_mask_0.png is the mutable calibration cache.

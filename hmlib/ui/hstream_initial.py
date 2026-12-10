@@ -108,6 +108,8 @@ def calibration_arguments(
         "clean",
         "configure_only",
         "output_video",
+        "output_label",
+        "label",
         "no_save_video",
         "no_audio",
         "show_image",
@@ -135,6 +137,13 @@ def calibration_arguments(
     )
     hm_opts.apply_arg_config_overrides(config, opts, parser=parser, explicit_arg_names=names)
     hm_opts.apply_config_overrides(config, opts.config_overrides)
+    from hmlib.ui.hstream_launch import parser as native_parser
+    from hmlib.utils.output_label import resolve_label
+
+    requested_label = native_parser().parse_args(arguments).output_label
+    config["output"]["label"] = resolve_label(
+        config, requested_label if requested_label is not None else opts.output_label, opts.label
+    )
     explicit_settings = {}
     hm_opts.apply_arg_config_overrides(
         explicit_settings, opts, parser=parser, explicit_arg_names=names
@@ -164,8 +173,6 @@ def calibration_arguments(
             "--enable-sinks=ENCODE_STITCHED_FILE"
         ]
     if opts.no_save_video:
-        from hmlib.ui.hstream_launch import parser as native_parser
-
         sinks = set(native_parser().parse_args(arguments).enable_sinks.split(","))
         sinks -= {"ENCODE_FILE", "ENCODE_STITCHED_FILE", "ENCODE_PROGRAM_4K_FILE"}
         arguments = strip_options(arguments, {"--enable-sinks"}) + [

@@ -32,36 +32,56 @@ def _assert_no_staging(directory):
     assert not list(directory.glob(".hm-publish-*"))
 
 
-def should_publish_complete_independent_copies_with_tracking_last(tmp_path, monkeypatch):
+@pytest.mark.parametrize("label", ["", "trial", "123", "0"])
+def should_publish_complete_independent_copies_with_tracking_last(tmp_path, monkeypatch, label):
+    from hmlib.utils.output_label import add_output_label
+
     sources = _sources(tmp_path / "work")
+    video = tmp_path / "work" / "zgame-tracking_output.mp4"
+    video.write_bytes(b"video")
+    sources[video.name] = video
+    sources = {str(add_output_label(name, label)): path for name, path in sources.items()}
+    tracking = str(add_output_label("tracking.csv", label))
+    tracking_output = publication.artifact_name(tracking, 1)
     destination = tmp_path / "game"
     links = []
     original_link = os.link
+    original_sync = publication._sync_directory
+    events = []
+
+    def sync(directory):
+        original_sync(directory)
+        events.append("sync")
 
     def link(source, target, **kwargs):
         assert (
             Path(source).read_bytes()
             == sources[Path(target).stem.removesuffix("-1") + Path(target).suffix].read_bytes()
         )
-        if Path(target).name == "tracking-1.csv":
+        if Path(target).name == tracking_output:
+            assert events[-1] == "sync"
             assert all(
                 (destination / publication.artifact_name(name, 1)).exists()
                 for name in sources
-                if name != "tracking.csv"
+                if name != tracking
             )
         links.append(Path(target).name)
+        events.append(Path(target).name)
         original_link(source, target, **kwargs)
 
     monkeypatch.setattr(publication.os, "link", link)
-    result = publication.publish_artifacts(sources, destination, suffix=1, exact=True)
+    monkeypatch.setattr(publication, "_sync_directory", sync)
+    result = publication.publish_artifacts(
+        sources, destination, suffix=1, exact=True, output_label=label
+    )
     assert result.suffix == 1
-    assert links[-1] == "tracking-1.csv"
+    assert links[-1] == tracking_output
     for name, source in sources.items():
         assert result.files[name].read_bytes() == source.read_bytes()
         assert result.files[name].stat().st_ino != source.stat().st_ino
         assert result.files[name].stat().st_mode == source.stat().st_mode
-    sources["tracking.csv"].write_bytes(b"changed")
-    assert result.files["tracking.csv"].read_bytes() != b"changed"
+    sources[tracking].write_bytes(b"changed")
+    assert result.files[tracking].read_bytes() != b"changed"
     _assert_no_staging(destination)
 
 
@@ -511,3 +531,128 @@ def should_version_explicit_audio_basename_and_reject_zero(tmp_path, monkeypatch
         game_audio.transfer_audio("game", "audio.mp4", "video.mkv", str(tmp_path / "custom-0.mp4"))
     with pytest.raises(FileExistsError):
         game_audio.transfer_audio("game", "audio.mp4", "video.mkv", str(published))
+
+
+def should_share_generation_across_labels_and_unlabeled_exports(tmp_path):
+    from hmlib.telemetry.database import database_generation
+    from hmlib.utils.output_publication import publish_artifacts
+
+    source = tmp_path / "source"
+    source.write_bytes(b"complete")
+    destination = tmp_path / "game"
+    names = {"game-tracking_output-with-audio.mp4": source, "game_telemetry.db": source}
+    first = publish_artifacts(names, destination, output_label="camera trial-2")
+    assert first.suffix == 1
+    assert {p.name for p in first.files.values()} == {
+        "game-tracking_output-with-audio--camera_trial_2-1.mp4",
+        "game_telemetry--camera_trial_2-1.db",
+    }
+    second = publish_artifacts(names, destination, output_label="next")
+    third = publish_artifacts(names, destination)
+    assert (second.suffix, third.suffix) == (2, 3)
+    assert database_generation("game_telemetry--camera_trial_2-1.db") == 1
+    assert all(p.read_bytes() == b"complete" for p in first.files.values())
+
+
+def should_version_custom_names_across_labels(tmp_path):
+    from hmlib.utils.output_publication import publish_artifacts
+
+    source = tmp_path / "source"
+    source.write_bytes(b"complete")
+    destination = tmp_path / "game"
+    first = publish_artifacts({"custom.mp4": source}, destination, output_label="first")
+    second = publish_artifacts({"custom.mp4": source}, destination, output_label="second")
+    assert (first.suffix, second.suffix) == (1, 2)
+
+
+def should_reject_unsafe_labels_before_creating_outputs(tmp_path):
+    import pytest
+
+    from hmlib.utils.output_label import normalize_label
+    from hmlib.utils.output_publication import publish_artifacts
+
+    for label in ("../escape", "a/b", "a\\b", "a\nb", "é", "a" * 65, "--"):
+        with pytest.raises(ValueError):
+            publish_artifacts(
+                {"custom.mp4": tmp_path / "source"}, tmp_path / "game", output_label=label
+            )
+    assert not (tmp_path / "game").exists()
+    assert normalize_label("  camera  trial-2  ") == "camera_trial_2"
+    assert normalize_label(" ") == ""
+
+
+@pytest.mark.parametrize("explicit", [None, "custom.mp4", "custom-4.mp4"])
+@pytest.mark.parametrize("label", ["trial", "123", "0"])
+def should_publish_labeled_audio_from_the_actual_writer_path(tmp_path, explicit, label):
+    from types import SimpleNamespace
+
+    from hmlib.aspen.plugins.video_out_plugin import VideoOutPlugin
+    from hmlib.cli.hmtrack import _deploy_output_artifacts, _with_audio_output_path
+    from hmlib.utils.output_label import add_output_label
+
+    work = tmp_path / "work"
+    work.mkdir()
+    planned = _with_audio_output_path(str(add_output_label(work / "tracking_output.mkv", label)))
+    actual = Path(
+        VideoOutPlugin._resolve_output_path(
+            SimpleNamespace(_out_path=planned), {}, {"shared": {"output_label": label}}
+        )
+    )
+    assert actual == work / f"tracking_output-with-audio--{label}.mp4"
+    assert planned == str(actual)
+    actual.write_bytes(b"recorded audio and video")
+    destination = tmp_path / "game"
+    result = _deploy_output_artifacts(
+        output_video_path=planned,
+        output_video=str(destination / explicit) if explicit else None,
+        results_folder=str(work),
+        target_deploy_dir=str(destination),
+        game_id="game",
+        recorded_output_paths=(actual,),
+        recorded_output_kinds=((actual, "program"),),
+        output_label=label,
+    )
+    assert result == destination / (
+        (f"custom--{label}-{4 if explicit == 'custom-4.mp4' else 1}.mp4")
+        if explicit
+        else f"game-tracking_output-with-audio--{label}-1.mp4"
+    )
+    assert result.read_bytes() == b"recorded audio and video"
+
+
+@pytest.mark.parametrize("current_companion", [False, True])
+def should_publish_only_current_labeled_companions_without_telemetry(tmp_path, current_companion):
+    from hmlib.cli.hmtrack import _deploy_output_artifacts
+
+    work = tmp_path / "work"
+    work.mkdir()
+    (work / "pose--first.csv").write_bytes(b"old run")
+    current = work / "pose--second.csv"
+    current.write_bytes(b"current run")
+    destination = tmp_path / "game"
+    result = _deploy_output_artifacts(
+        output_video_path=None,
+        output_video=None,
+        results_folder=str(work),
+        target_deploy_dir=str(destination),
+        game_id="game",
+        telemetry_path=None,
+        supplementary_paths=(current,) if current_companion else (),
+        recorded_output_paths=(),
+        output_label="second",
+    )
+    assert result is None
+    files = _visible(destination) if destination.exists() else []
+    assert files == (["pose--second-1.csv"] if current_companion else [])
+    if current_companion:
+        assert (destination / files[0]).read_bytes() == b"current run"
+
+
+@pytest.mark.parametrize("label", ["trial", "123", "0"])
+def should_require_a_real_version_after_labels_for_exact_names(tmp_path, label):
+    source = tmp_path / "source.csv"
+    source.write_bytes(b"complete")
+    with pytest.raises(ValueError, match="positive version"):
+        publication.publish_artifacts(
+            {f"tracking--{label}.csv": source}, tmp_path / "game", exact=True
+        )

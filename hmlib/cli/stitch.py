@@ -28,7 +28,7 @@ from hmlib.orientation import configure_game_videos
 from hmlib.stitching.configure_stitching import clean_stitch_game_artifacts
 from hmlib.utils.finalization import finalize_resources
 from hmlib.utils.iterators import CachedIterator
-from hmlib.utils.path import add_prefix_to_filename
+from hmlib.utils.output_label import add_output_label, resolve_label
 
 ROOT_DIR = os.getcwd()
 
@@ -1006,17 +1006,12 @@ def stitch_videos(
         video_out_prep_params: dict[str, Any] = video_out_prep_spec.get("params", {}) or {}
         video_out_spec: dict[str, Any] = plugins_cfg.get("video_out", {}) or {}
         video_out_params: dict[str, Any] = video_out_spec.get("params", {}) or {}
-        output_label = None
+        output_label = resolve_label(aspen_cfg_all, None, None)
         if args is not None:
-            output_label = getattr(args, "label", None) or getattr(args, "output_label", None)
+            output_label = resolve_label(aspen_cfg_all, args.output_label, args.label)
         output_path = output_stitched_video_file or "stitched_output.mkv"
         if output_label:
-            try:
-                output_path = str(add_prefix_to_filename(output_path, str(output_label)))
-            except (ValueError, TypeError, OSError) as error:
-                logger.warning(
-                    "Could not apply output label; retaining original filename: %s", error
-                )
+            output_path = str(add_output_label(output_path, output_label))
         video_out_params.setdefault("output_video_path", output_path)
         video_out_prep_spec["params"] = video_out_prep_params
         plugins_cfg["video_out_prep"] = video_out_prep_spec
@@ -1218,11 +1213,13 @@ def stitch_videos(
                 actions.append(("temporary source audio", source_audio.cleanup))
             finalize_resources(actions, primary_error=sys.exc_info()[1])
         if deploy_dir:
-            _publish_stitch_outputs(aspen_net, Path(deploy_dir), game_id)
+            _publish_stitch_outputs(aspen_net, Path(deploy_dir), game_id, output_label)
     return lfo, rfo
 
 
-def _publish_stitch_outputs(aspen_net, destination: Path, game_id: str | None):
+def _publish_stitch_outputs(
+    aspen_net, destination: Path, game_id: str | None, output_label: str = ""
+):
     from hmlib.utils.output_publication import publish_artifacts
 
     sources = {}
@@ -1240,7 +1237,7 @@ def _publish_stitch_outputs(aspen_net, destination: Path, game_id: str | None):
             sources[name] = path
     if not sources:
         return None
-    published = publish_artifacts(sources, destination)
+    published = publish_artifacts(sources, destination, output_label=output_label)
     for path in published.files.values():
         logger.info("Published stitching output: %s", path)
     return published

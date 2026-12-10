@@ -1,6 +1,6 @@
 import argparse
 import os
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import torch
 
@@ -8,7 +8,7 @@ from hmlib.bbox.box_functions import center, clamp_box, height, make_box_at_cent
 from hmlib.camera.camera import HockeyMON
 from hmlib.config import get_nested_value
 from hmlib.utils.image import image_height, image_width
-from hmlib.utils.path import add_prefix_to_filename
+from hmlib.utils.output_label import add_output_label
 from hmlib.video.video_stream import MAX_VIDEO_WIDTH
 
 from .base import Plugin
@@ -37,28 +37,28 @@ class CamPostProcessPlugin(Plugin):
 
         # Configuration populated either from Aspen context or from legacy
         # CamTrackPostProcessor-style arguments via _configure().
-        self._opt: Optional[argparse.Namespace] = None
-        self._args: Optional[argparse.Namespace] = None
+        self._opt: argparse.Namespace | None = None
+        self._args: argparse.Namespace | None = None
         self._camera_name: str = ""
         self._data_type: str = "mot"
         self._postprocess: bool = True
-        self._video_out_pipeline: Dict[str, Any] = {}
+        self._video_out_pipeline: dict[str, Any] = {}
         self._original_clip_box: Any = None
         self._fps: float = 0.0
         self._save_dir: str = "."
-        self._output_video_path: Optional[str] = None
-        self._save_frame_dir: Optional[str] = None
-        self._device: Optional[torch.device] = None
-        self._video_out_device: Optional[torch.device] = None
+        self._output_video_path: str | None = None
+        self._save_frame_dir: str | None = None
+        self._device: torch.device | None = None
+        self._video_out_device: torch.device | None = None
         self._no_cuda_streams: bool = False
         self._counter: int = 0
 
         # Core post-processing state (initialized on first frame)
-        self._hockey_mon: Optional[HockeyMON] = None
+        self._hockey_mon: HockeyMON | None = None
         self._final_aspect_ratio = torch.tensor(16.0 / 9.0, dtype=torch.float)
-        self._arena_box: Optional[torch.Tensor] = None
-        self.final_frame_width: Optional[int] = None
-        self.final_frame_height: Optional[int] = None
+        self._arena_box: torch.Tensor | None = None
+        self.final_frame_width: int | None = None
+        self.final_frame_height: int | None = None
 
         self._initialized: bool = False
 
@@ -72,14 +72,14 @@ class CamPostProcessPlugin(Plugin):
         device: torch.device,
         fps: float,
         save_dir: str,
-        output_video_path: Optional[str],
+        output_video_path: str | None,
         camera_name: str,
         original_clip_box,
-        video_out_pipeline: Dict[str, Any],
-        save_frame_dir: Optional[str] = None,
+        video_out_pipeline: dict[str, Any],
+        save_frame_dir: str | None = None,
         data_type: str = "mot",
         postprocess: bool = True,
-        video_out_device: Optional[torch.device] = None,
+        video_out_device: torch.device | None = None,
         no_cuda_streams: bool = False,
     ) -> None:
         """Populate configuration previously owned by CamTrackPostProcessor."""
@@ -106,7 +106,7 @@ class CamPostProcessPlugin(Plugin):
         self.final_frame_height = None
         self._initialized = True
 
-    def _ensure_initialized(self, context: Dict[str, Any]) -> None:
+    def _ensure_initialized(self, context: dict[str, Any]) -> None:
         """Lazily configure the plugin from the Aspen shared context."""
         if self._initialized:
             return
@@ -120,33 +120,31 @@ class CamPostProcessPlugin(Plugin):
 
         try:
             args_ns = argparse.Namespace(**init_args)
-        except Exception:
+        except Exception:  # noqa: BLE001 - Preserve the existing fallback/error contract.
             args_ns = argparse.Namespace()
-        setattr(args_ns, "game_config", game_cfg)
+        args_ns.game_config = game_cfg
 
         if not hasattr(args_ns, "cam_ignore_largest"):
             cam_ignore = get_nested_value(
                 game_cfg, "rink.tracking.cam_ignore_largest", default_value=False
             )
-            setattr(args_ns, "cam_ignore_largest", bool(cam_ignore))
+            args_ns.cam_ignore_largest = bool(cam_ignore)
         if not hasattr(args_ns, "crop_output_image"):
             no_crop = bool(getattr(args_ns, "no_crop", False))
-            setattr(args_ns, "crop_output_image", not no_crop)
+            args_ns.crop_output_image = not no_crop
         if not hasattr(args_ns, "crop_play_box"):
-            setattr(args_ns, "crop_play_box", bool(getattr(args_ns, "crop_play_box", False)))
+            args_ns.crop_play_box = bool(getattr(args_ns, "crop_play_box", False))
         if not hasattr(args_ns, "plot_individual_player_tracking"):
             pit = bool(getattr(args_ns, "plot_tracking", False))
-            setattr(args_ns, "plot_individual_player_tracking", pit)
+            args_ns.plot_individual_player_tracking = pit
         if not hasattr(args_ns, "plot_boundaries"):
-            setattr(
-                args_ns,
-                "plot_boundaries",
-                bool(getattr(args_ns, "plot_individual_player_tracking", False)),
+            args_ns.plot_boundaries = bool(
+                getattr(args_ns, "plot_individual_player_tracking", False)
             )
         if not hasattr(args_ns, "plot_cluster_tracking"):
-            setattr(args_ns, "plot_cluster_tracking", False)
+            args_ns.plot_cluster_tracking = False
         if not hasattr(args_ns, "plot_speed"):
-            setattr(args_ns, "plot_speed", False)
+            args_ns.plot_speed = False
 
         fps = None
         try:
@@ -154,7 +152,7 @@ class CamPostProcessPlugin(Plugin):
             if fps_val is None and isinstance(shared, dict):
                 fps_val = shared.get("fps")
             fps = float(fps_val) if fps_val is not None else None
-        except Exception:
+        except Exception:  # noqa: BLE001 - Preserve the existing fallback/error contract.
             fps = None
         if fps is None:
             fps = 30.0
@@ -162,7 +160,7 @@ class CamPostProcessPlugin(Plugin):
         camera_name = None
         try:
             camera_name = get_nested_value(game_cfg, "camera.name", None)
-        except Exception:
+        except Exception:  # noqa: BLE001 - Preserve the existing fallback/error contract.
             camera_name = None
 
         output_video_path = getattr(args_ns, "output_video_path", None) or shared.get(
@@ -174,12 +172,7 @@ class CamPostProcessPlugin(Plugin):
             shared.get("output_label") or shared.get("label") or getattr(args_ns, "label", None)
         )
         if output_label:
-            try:
-                output_video_path = str(
-                    add_prefix_to_filename(output_video_path, str(output_label))
-                )
-            except Exception:
-                pass
+            output_video_path = str(add_output_label(output_video_path, str(output_label)))
 
         video_out_pipeline = getattr(args_ns, "video_out_pipeline", None) or shared.get(
             "video_out_pipeline"
@@ -222,7 +215,7 @@ class CamPostProcessPlugin(Plugin):
         frame_id: int,
         img_width: int,
         img_height: int,
-        arena: List[int],
+        arena: list[int],
         device: torch.device,
     ) -> None:
         if not self.is_initialized():
@@ -239,8 +232,8 @@ class CamPostProcessPlugin(Plugin):
 
     @staticmethod
     def calculate_play_box(
-        results: Dict[str, Any], context: Dict[str, Any], scale: float = 1.3
-    ) -> List[int]:
+        results: dict[str, Any], context: dict[str, Any], scale: float = 1.3
+    ) -> list[int]:
         play_box = torch.tensor(context["rink_profile"]["combined_bbox"], dtype=torch.int64)
         ww, hh = width(play_box), height(play_box)
         cc = center(play_box)
@@ -263,9 +256,9 @@ class CamPostProcessPlugin(Plugin):
 
     def process_tracking(
         self,
-        results: Dict[str, Any],
-        context: Dict[str, Any],
-    ) -> Dict[str, Any]:
+        results: dict[str, Any],
+        context: dict[str, Any],
+    ) -> dict[str, Any]:
         self._counter += 1
         if not self._postprocess:
             return results
@@ -301,7 +294,7 @@ class CamPostProcessPlugin(Plugin):
         frame_id: int,
         img_width: int,
         img_height: int,
-        arena: List[int],
+        arena: list[int],
         device: torch.device,
     ) -> None:
         assert self._hockey_mon is None
@@ -357,7 +350,7 @@ class CamPostProcessPlugin(Plugin):
         self.final_frame_height = int(self.final_frame_height + 0.5)  # type: ignore[arg-type]
 
     @property
-    def output_video_path(self) -> Optional[str]:
+    def output_video_path(self) -> str | None:
         return self._output_video_path
 
     def start(self) -> None:
@@ -377,11 +370,11 @@ class CamPostProcessPlugin(Plugin):
     # ------------------------------------------------------------------
     # Aspen Plugin API
     # ------------------------------------------------------------------
-    def forward(self, context: Dict[str, Any]):  # type: ignore[override]
+    def forward(self, context: dict[str, Any]):  # type: ignore[override]
         if not self.enabled:
             return {}
         self._ensure_initialized(context)
-        results: Dict[str, Any] = {
+        results: dict[str, Any] = {
             "data_samples": context.get("data_samples"),
             "original_images": context.get("original_images"),
             "fps": context.get("fps"),

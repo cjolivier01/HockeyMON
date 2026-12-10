@@ -63,6 +63,15 @@ def launch_desktop(
                 "cwd": str(Path.cwd()),
                 "game_id": game_id,
             }
+            labels = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+            labels.add_argument("--label")
+            labels.add_argument("--output-label")
+            selected, _ = labels.parse_known_args(arguments or [])
+            value = selected.output_label if selected.output_label is not None else selected.label
+            if value is not None:
+                from hmlib.utils.output_label import normalize_label
+
+                launch["output_label"] = normalize_label(value)
             if not game_id:
                 game_root = Path(environment.get("HM_GAME_DIR", str(Path.home() / "Videos")))
                 game_root = game_root.expanduser().resolve()
