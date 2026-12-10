@@ -559,3 +559,39 @@ def should_reject_unsafe_labels_before_creating_outputs(tmp_path):
     assert not (tmp_path / "game").exists()
     assert normalize_label("  camera  trial-2  ") == "camera_trial_2"
     assert normalize_label(" ") == ""
+
+
+@pytest.mark.parametrize("explicit", [False, True])
+def should_publish_labeled_audio_from_the_actual_writer_path(tmp_path, explicit):
+    from types import SimpleNamespace
+
+    from hmlib.aspen.plugins.video_out_plugin import VideoOutPlugin
+    from hmlib.cli.hmtrack import _deploy_output_artifacts, _with_audio_output_path
+    from hmlib.utils.output_label import add_output_label
+
+    work = tmp_path / "work"
+    work.mkdir()
+    planned = _with_audio_output_path(str(add_output_label(work / "tracking_output.mkv", "trial")))
+    actual = Path(
+        VideoOutPlugin._resolve_output_path(
+            SimpleNamespace(_out_path=planned), {}, {"shared": {"output_label": "trial"}}
+        )
+    )
+    assert actual == work / "tracking_output-with-audio--trial.mp4"
+    assert planned == str(actual)
+    actual.write_bytes(b"recorded audio and video")
+    destination = tmp_path / "game"
+    result = _deploy_output_artifacts(
+        output_video_path=planned,
+        output_video=str(destination / "custom-4.mp4") if explicit else None,
+        results_folder=str(work),
+        target_deploy_dir=str(destination),
+        game_id="game",
+        recorded_output_paths=(actual,),
+        recorded_output_kinds=((actual, "program"),),
+        output_label="trial",
+    )
+    assert result == destination / (
+        "custom--trial-4.mp4" if explicit else "game-tracking_output-with-audio--trial-1.mp4"
+    )
+    assert result.read_bytes() == b"recorded audio and video"

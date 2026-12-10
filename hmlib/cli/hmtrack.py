@@ -39,7 +39,6 @@ from hmlib.utils.output_label import add_output_label, resolve_label
 from hmlib.utils.output_publication import artifact_name, publish_artifacts
 from hmlib.utils.path import (
     add_game_id_prefix_to_filename,
-    add_suffix_to_filename,
 )
 from hmlib.utils.pipeline import get_pipeline_item, update_pipeline_item
 
@@ -984,8 +983,10 @@ def _with_audio_output_path(path: str) -> str:
     if not path:
         return path
     p = Path(str(path))
-    if not p.stem.endswith("-with-audio"):
-        p = Path(add_suffix_to_filename(p, "-with-audio"))
+    tail = re.search(r"(?:--[A-Za-z0-9_]+)?(?:-[0-9]+)?$", p.stem)
+    base = p.stem[: tail.start()]
+    if not base.endswith("-with-audio"):
+        p = p.with_name(base + "-with-audio" + tail[0] + p.suffix)
     if p.suffix.lower() == ".mkv":
         p = p.with_suffix(".mp4")
     return str(p)
@@ -2717,7 +2718,7 @@ def _deploy_output_artifacts(
     if source_video is not None and not source_video.is_file():
         source_video = None
     if source_video is not None and output_video:
-        destination = Path(output_video)
+        destination = Path(add_output_label(output_video, output_label))
         match = re.search(r"-(\d+)$", destination.stem)
         if match is None:
             # An unnumbered requested basename still needs an immutable run

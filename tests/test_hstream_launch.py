@@ -410,7 +410,8 @@ def should_export_saved_recipe_and_execute_the_selected_backend(game, tmp_path, 
         )
 
 
-def should_launch_one_shared_desktop_with_private_initial_envelope(game, monkeypatch):
+@pytest.mark.parametrize("module", ["hmlib.cli.hmtrack", "hmlib.cli.stitch"])
+def should_launch_one_shared_desktop_with_private_initial_envelope(game, monkeypatch, module):
     from hmlib.ui import desktop
 
     monkeypatch.setattr(
@@ -442,8 +443,8 @@ def should_launch_one_shared_desktop_with_private_initial_envelope(game, monkeyp
     assert (
         launch_desktop(
             game_id=game.name,
-            module="hmlib.cli.hmtrack",
-            arguments=["--camera-ui=1"],
+            module=module,
+            arguments=["--camera-ui=1", "--label=initial trial"],
             root_dir=game.parent,
         )
         == 7
@@ -452,8 +453,10 @@ def should_launch_one_shared_desktop_with_private_initial_envelope(game, monkeyp
     assert command[0] == "/bin/hstream-ui"
     assert "--backend=hockeymon" in command and "--backend-runner=/bin/hm-cli" in command
     assert env["HM_GAME_DIR"] == str(game.parent)
-    assert envelope["arguments"] == ["--camera-ui=1"]
-    assert envelope["source_ownership"]["sources"] == {"source": [str(game / "one.mp4")]}
+    assert envelope["arguments"] == ["--camera-ui=1", "--label=initial trial"]
+    assert envelope["output_label"] == "initial_trial"
+    if module == "hmlib.cli.hmtrack":
+        assert envelope["source_ownership"]["sources"] == {"source": [str(game / "one.mp4")]}
     assert not path.exists()
 
 
@@ -500,6 +503,7 @@ def should_resolve_initial_source_ownership_before_touching_saved_pair(
             "--config-override",
             "rink.camera.color.exposure_ev=1",
         ]
+    arguments += ["--label", "initial trial"]
     initial = tmp_path / "initial-sources.json"
     initial.write_text(
         json.dumps(
@@ -518,6 +522,7 @@ def should_resolve_initial_source_ownership_before_touching_saved_pair(
         "version": 1,
         "game_id": game.name,
         "sources": {"source": [str(source)]},
+        "output_label": "initial_trial",
     }
     assert config_path.read_bytes() == before
 
@@ -716,6 +721,7 @@ def should_translate_initial_calibration_without_rewriting_saved_game(game, tmp_
                     "--rfo=0",
                     "--max-time=5",
                     "--no-audio",
+                    "--label=initial trial",
                 ],
             }
         )
@@ -747,6 +753,7 @@ def should_translate_initial_calibration_without_rewriting_saved_game(game, tmp_
     assert command.count("-c") == 1
     assert "--time-limit=5" in command
     overlay = yaml.safe_load((tmp_path / "native-initial.yaml").read_text())
+    assert overlay["output"]["label"] == "initial_trial"
     assert overlay["stitching"]["blend_mode"] == "alpha"
     assert overlay["stitching"]["stitch_frame_time"] == "00:00:03"
     assert overlay["game"]["stitching"]["frame_offsets"] == {"left": 1, "right": 0}
@@ -1221,3 +1228,31 @@ def should_translate_output_label_and_explicit_clear(game):
     cleared = make_plan(parser().parse_args(args + ["--label", ""]))
     assert cleared.config["output"]["label"] == ""
     assert resolve_label({"output": {"label": "saved"}}, "", None) == ""
+
+
+@pytest.mark.parametrize("label", ["camera trial-2", ""])
+def should_resolve_initial_label_and_allow_explicit_desktop_clear(game, tmp_path, label):
+    from hmlib.ui.hstream_launch import make_plan, parser
+
+    overlay = tmp_path / "label.yaml"
+    overlay.write_text("output: {label: saved_from_file}\n")
+    initial = tmp_path / "initial-label.json"
+    initial.write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "module": "hmlib.cli.hmtrack",
+                "game_id": game.name,
+                "arguments": ["--config", str(overlay), "--label", label],
+                "cwd": str(tmp_path),
+            }
+        )
+    )
+    plan = make_plan(parser().parse_args(["-g", game.name, "--enable-sinks=FAKE"]), initial=initial)
+    assert plan.config["output"]["label"] == ("camera_trial_2" if label else "")
+    cleared = make_plan(
+        parser().parse_args(["-g", game.name, "--enable-sinks=FAKE", "--output-label="]),
+        initial=initial,
+    )
+    assert cleared.config["output"]["label"] == ""
+    assert cleared.explicit_arguments[-2:] == ["--output-label", ""]

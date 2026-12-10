@@ -919,7 +919,9 @@ def main(arguments: list[str] | None = None) -> int:
     args = parser().parse_args(arguments)
     try:
         if args.stitching_calibration_with_ice_mask and not args.stitching_calibration_only:
-            raise ValueError("--stitching-calibration-with-ice-mask requires --stitching-calibration-only")
+            raise ValueError(
+                "--stitching-calibration-with-ice-mask requires --stitching-calibration-only"
+            )
         if args.resolve_initial_sources:
             initial = os.environ.get("HM_UI_INITIAL_LAUNCH")
             if not initial:
@@ -930,6 +932,7 @@ def main(arguments: list[str] | None = None) -> int:
                     {
                         "version": 1,
                         "game_id": plan.game.name,
+                        "output_label": plan.config["output"]["label"],
                         "sources": {
                             role: [str(path.resolve()) for path in paths]
                             for role, paths in plan.sources.items()

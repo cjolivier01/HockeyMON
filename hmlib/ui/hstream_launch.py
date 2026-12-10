@@ -492,14 +492,6 @@ def make_plan(
     set_path(config, "video_out.archive_stitched", "ENCODE_STITCHED_FILE" in sinks)
     set_path(config, "video_out.archive_program_4k", "ENCODE_PROGRAM_4K_FILE" in sinks)
     set_path(config, "video_out.show_youtube", "RTMP" in sinks)
-    if args.output_label is not None:
-        from hmlib.utils.output_label import normalize_label
-
-        chosen_label = normalize_label(args.output_label)
-        set_path(config, "output.label", chosen_label)
-        explicit = strip_options(explicit, {"--label", "--output-label"})
-        explicit += ["--output-label", chosen_label]
-
     # The shared desktop has one RTMP choice. A legacy spare publisher must
     # never bypass that selection; an explicit initial CLI config can request
     # it below, where it participates in the same network/seek receipt.
@@ -584,6 +576,22 @@ def make_plan(
             set_path(config, "video_out." + key, sink in sinks)
         if not sinks:
             sinks.add("FAKE")
+    from hmlib.utils.output_label import resolve_label
+
+    chosen_label = resolve_label(
+        config,
+        (
+            args.output_label
+            if args.output_label is not None
+            else (initial_args.output_label if initial_args else None)
+        ),
+        initial_args.label if initial_args else None,
+    )
+    set_path(config, "output.label", chosen_label)
+    if args.output_label is not None:
+        explicit = strip_options(explicit, {"--label", "--output-label"})
+        explicit += ["--output-label", chosen_label]
+
     from hmlib.ui.shared_analytics import translate_shared_analytics
 
     config_directory = (
