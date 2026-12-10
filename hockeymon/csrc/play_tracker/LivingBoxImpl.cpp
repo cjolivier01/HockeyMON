@@ -2,7 +2,9 @@
 #include "hockeymon/csrc/play_tracker/LogCapture.h"
 
 #include <cassert>
+#include <cmath>
 #include <iostream>
+#include <stdexcept>
 #include "BoxUtils.h"
 
 namespace hm {
@@ -45,9 +47,32 @@ LivingBox::LivingBox(
 
 WHDims LivingBox::get_size_scale() const {
   return WHDims{
-      .width = config_.scale_dest_width,
-      .height = config_.scale_dest_height,
-  };
+      .width = config_.scale_dest_width, .height = config_.scale_dest_height};
+}
+
+void LivingBox::set_destination_scale(
+    FloatValue scale_width,
+    FloatValue scale_height) {
+  if (!std::isfinite(scale_width) || !std::isfinite(scale_height) ||
+      scale_width <= 0 || scale_height <= 0) {
+    throw std::invalid_argument(
+        "destination scales must be positive and finite");
+  }
+  const auto bounds = get_arena_box().value_or(bounding_box());
+  const auto center = bounds.center();
+  const auto representable =
+      [](FloatValue extent, FloatValue midpoint, FloatValue scale) {
+        const FloatValue size = extent * scale;
+        return std::isfinite(size) && std::isfinite(midpoint - size / 2) &&
+            std::isfinite(midpoint + size / 2) &&
+            midpoint - size / 2 < midpoint + size / 2;
+      };
+  if (!representable(bounds.width(), center.x, scale_width) ||
+      !representable(bounds.height(), center.y, scale_height)) {
+    throw std::invalid_argument("scaled destination is not representable");
+  }
+  config_.scale_dest_width = scale_width;
+  config_.scale_dest_height = scale_height;
 }
 
 std::optional<BBox> LivingBox::get_arena_box() const {

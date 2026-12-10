@@ -26,8 +26,9 @@ class LivingBox : public ILivingBox,
       const std::variant<BBox, std::shared_ptr<IBasicLivingBox>>& dest)
       override;
   void set_dest(std::shared_ptr<IBasicLivingBox>) override {}
-  void set_dest_ex(const std::variant<BBox, std::shared_ptr<IBasicLivingBox>>&
-                       dest) override {}
+  void set_dest_ex(
+      const std::variant<BBox, std::shared_ptr<IBasicLivingBox>>& dest)
+      override {}
   std::optional<BBox> get_arena_box() const override;
   // ILivingBox-
 
@@ -103,7 +104,8 @@ class LivingBox : public ILivingBox,
   }
 
   void begin_stop_delay(
-      std::optional<IntValue> delay_x, std::optional<IntValue> delay_y) override {
+      std::optional<IntValue> delay_x,
+      std::optional<IntValue> delay_y) override {
     TranslatingBox::begin_stop_delay(delay_x, delay_y);
   }
 
@@ -140,9 +142,13 @@ class LivingBox : public ILivingBox,
   }
 
   void set_resizing_shrink_thresholds(
-      FloatValue width_ratio, FloatValue height_ratio) override {
+      FloatValue width_ratio,
+      FloatValue height_ratio) override {
     ResizingBox::set_shrink_thresholds(width_ratio, height_ratio);
   }
+
+  void set_destination_scale(FloatValue scale_width, FloatValue scale_height)
+      override;
 
  protected:
   BBox next_position();
@@ -151,7 +157,8 @@ class LivingBox : public ILivingBox,
 
  private:
   const std::string label_;
-  const LivingBoxConfig config_;
+  // Effective settings are also read by snapshots and diagnostic overlays.
+  LivingBoxConfig config_;
   // Copnstraints when "clamping to arena box" that we can calculate once
   // beforehand
   FloatValue max_eff_width_{0}, max_eff_height_{0};

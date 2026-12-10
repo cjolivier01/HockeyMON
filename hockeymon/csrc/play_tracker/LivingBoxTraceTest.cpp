@@ -3,6 +3,7 @@
 
 #include <cmath>
 #include <iostream>
+#include <limits>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -200,11 +201,105 @@ void trace_is_not_part_of_a_snapshot() {
       "a restored tracker traces the same next step");
 }
 
+// The follower aims to be a fixed multiple of the box it follows. That
+// multiple is tunable while the tracker runs, and applies to the next
+// destination rather than resizing the box where it stands.
+void destination_scale_is_tunable() {
+  LivingBox box("1", centered(1300, 500, 400, 267), follower_config());
+  expect(
+      near(box.get_size_scale().width, 1.5f) &&
+          near(box.get_size_scale().height, 1.5f),
+      "the configured scale is the starting scale");
+
+  box.forward(centered(1900, 450, 200, 100));
+  LivingBoxTrace trace = box.get_trace();
+  expect(
+      near(trace.destination.right - trace.destination.left, 300) &&
+          near(trace.destination.bottom - trace.destination.top, 150),
+      "the configured scale sizes the destination");
+
+  box.set_destination_scale(2.0f, 2.0f);
+  expect(
+      near(box.get_size_scale().width, 2.0f) &&
+          near(box.get_size_scale().height, 2.0f),
+      "the new scale is reported");
+  box.forward(centered(1900, 450, 200, 100));
+  trace = box.get_trace();
+  expect(
+      near(trace.destination.right - trace.destination.left, 400) &&
+          near(trace.destination.bottom - trace.destination.top, 200),
+      "the next destination carries the new scale");
+
+  // Narrowing it again is what zooming in looks like.
+  box.set_destination_scale(1.1f, 1.1f);
+  box.forward(centered(1900, 450, 200, 100));
+  trace = box.get_trace();
+  expect(
+      near(trace.destination.right - trace.destination.left, 220) &&
+          near(trace.destination.bottom - trace.destination.top, 110),
+      "a smaller scale gives a smaller destination");
+
+  box.set_destination_scale(1.8f, 1.2f);
+  for (float invalid :
+       {0.0f,
+        -1.0f,
+        std::numeric_limits<float>::infinity(),
+        std::numeric_limits<float>::quiet_NaN(),
+        std::numeric_limits<float>::max(),
+        std::numeric_limits<float>::denorm_min()}) {
+    for (bool invalid_width : {false, true}) {
+      bool rejected = false;
+      try {
+        box.set_destination_scale(
+            invalid_width ? invalid : 2.0f, invalid_width ? 2.0f : invalid);
+      } catch (const std::invalid_argument&) {
+        rejected = true;
+      }
+      expect(
+          rejected && near(box.config().scale_dest_width, 1.8f) &&
+              near(box.config().scale_dest_height, 1.2f),
+          "invalid tuning must preserve both effective scales");
+    }
+  }
+}
+
+void tuned_destination_scale_survives_snapshot() {
+  PlayTrackerConfig config;
+  config.no_wide_start = true;
+  config.ignore_largest_bbox = false;
+  config.living_boxes = {follower_config(), follower_config()};
+  PlayTracker tracker(kArena, config);
+  tracker.get_live_box(1)->set_destination_scale(1.8f, 1.2f);
+  auto restored = PlayTracker::from_snapshot(
+      deserialize_snapshot(serialize_snapshot(tracker.snapshot())));
+  const auto scale = restored->snapshot().living_boxes.at(1).config;
+  expect(
+      near(scale.scale_dest_width, 1.8f) && near(scale.scale_dest_height, 1.2f),
+      "checkpoint must retain independently tuned scale axes");
+  for (int frame = 0; frame < 20; ++frame) {
+    std::vector<size_t> ids{1, 2, 3, 4, 5, 6};
+    std::vector<BBox> boxes;
+    for (size_t id : ids)
+      boxes.emplace_back(
+          500 + id * 60 + frame * 2, 400, 525 + id * 60 + frame * 2, 495);
+    tracker.forward(ids, boxes);
+    restored->forward(ids, boxes);
+    const auto a = tracker.get_live_box(1)->get_trace().destination;
+    const auto b = restored->get_live_box(1)->get_trace().destination;
+    expect(
+        near(a.left, b.left) && near(a.top, b.top) && near(a.right, b.right) &&
+            near(a.bottom, b.bottom),
+        "restored tuning must produce the same following destinations");
+  }
+}
+
 } // namespace
 
 int main() {
   try {
     destination_is_scaled_and_clamped();
+    destination_scale_is_tunable();
+    tuned_destination_scale_survives_snapshot();
     target_ignores_an_axis_held_at_the_arena_edge();
     freeze_decisions_follow_the_reported_distance();
     hold_is_not_tested_during_catch_up();
