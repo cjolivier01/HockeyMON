@@ -2722,7 +2722,7 @@ def _deploy_output_artifacts(
         source_video = None
     if source_video is not None and output_video:
         destination = Path(add_output_label(output_video, output_label))
-        match = re.search(r"-(\d+)$", destination.stem)
+        match = re.search(r"(?<!-)-(\d+)$", destination.stem)
         if match is None:
             # An unnumbered requested basename still needs an immutable run
             # suffix: bare rink_mask_0.png is the mutable calibration cache.

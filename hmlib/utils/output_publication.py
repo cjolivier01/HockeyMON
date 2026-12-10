@@ -34,7 +34,8 @@ def artifact_name(name: str, suffix: int) -> str:
 
 
 def _is_discovery_marker(name: str) -> bool:
-    stem = re.sub(r"-\d+$", "", Path(name).stem)
+    # A numeric label such as --123 is not a generation suffix.
+    stem = re.sub(r"(?<!-)-\d+$", "", Path(name).stem)
     stem = re.sub(r"--[A-Za-z0-9_]+$", "", stem)
     return (
         stem == "tracking"
@@ -135,7 +136,7 @@ def publish_artifacts(
     if literal_names:
         versions = set()
         for name in names:
-            match = re.search(r"-(\d+)$", Path(name).stem)
+            match = re.search(r"(?<!-)-(\d+)$", Path(name).stem)
             if match is None or int(match[1]) < 1:
                 raise ValueError(f"Exact artifact name needs a positive version: {name!r}")
             versions.add(int(match[1]))

@@ -32,7 +32,7 @@ def _assert_no_staging(directory):
     assert not list(directory.glob(".hm-publish-*"))
 
 
-@pytest.mark.parametrize("label", ["", "trial"])
+@pytest.mark.parametrize("label", ["", "trial", "123", "0"])
 def should_publish_complete_independent_copies_with_tracking_last(tmp_path, monkeypatch, label):
     from hmlib.utils.output_label import add_output_label
 
@@ -581,8 +581,9 @@ def should_reject_unsafe_labels_before_creating_outputs(tmp_path):
     assert normalize_label(" ") == ""
 
 
-@pytest.mark.parametrize("explicit", [False, True])
-def should_publish_labeled_audio_from_the_actual_writer_path(tmp_path, explicit):
+@pytest.mark.parametrize("explicit", [None, "custom.mp4", "custom-4.mp4"])
+@pytest.mark.parametrize("label", ["trial", "123", "0"])
+def should_publish_labeled_audio_from_the_actual_writer_path(tmp_path, explicit, label):
     from types import SimpleNamespace
 
     from hmlib.aspen.plugins.video_out_plugin import VideoOutPlugin
@@ -591,28 +592,30 @@ def should_publish_labeled_audio_from_the_actual_writer_path(tmp_path, explicit)
 
     work = tmp_path / "work"
     work.mkdir()
-    planned = _with_audio_output_path(str(add_output_label(work / "tracking_output.mkv", "trial")))
+    planned = _with_audio_output_path(str(add_output_label(work / "tracking_output.mkv", label)))
     actual = Path(
         VideoOutPlugin._resolve_output_path(
-            SimpleNamespace(_out_path=planned), {}, {"shared": {"output_label": "trial"}}
+            SimpleNamespace(_out_path=planned), {}, {"shared": {"output_label": label}}
         )
     )
-    assert actual == work / "tracking_output-with-audio--trial.mp4"
+    assert actual == work / f"tracking_output-with-audio--{label}.mp4"
     assert planned == str(actual)
     actual.write_bytes(b"recorded audio and video")
     destination = tmp_path / "game"
     result = _deploy_output_artifacts(
         output_video_path=planned,
-        output_video=str(destination / "custom-4.mp4") if explicit else None,
+        output_video=str(destination / explicit) if explicit else None,
         results_folder=str(work),
         target_deploy_dir=str(destination),
         game_id="game",
         recorded_output_paths=(actual,),
         recorded_output_kinds=((actual, "program"),),
-        output_label="trial",
+        output_label=label,
     )
     assert result == destination / (
-        "custom--trial-4.mp4" if explicit else "game-tracking_output-with-audio--trial-1.mp4"
+        (f"custom--{label}-{4 if explicit == 'custom-4.mp4' else 1}.mp4")
+        if explicit
+        else f"game-tracking_output-with-audio--{label}-1.mp4"
     )
     assert result.read_bytes() == b"recorded audio and video"
 
@@ -643,3 +646,13 @@ def should_publish_only_current_labeled_companions_without_telemetry(tmp_path, c
     assert files == (["pose--second-1.csv"] if current_companion else [])
     if current_companion:
         assert (destination / files[0]).read_bytes() == b"current run"
+
+
+@pytest.mark.parametrize("label", ["trial", "123", "0"])
+def should_require_a_real_version_after_labels_for_exact_names(tmp_path, label):
+    source = tmp_path / "source.csv"
+    source.write_bytes(b"complete")
+    with pytest.raises(ValueError, match="positive version"):
+        publication.publish_artifacts(
+            {f"tracking--{label}.csv": source}, tmp_path / "game", exact=True
+        )
