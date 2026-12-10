@@ -2679,7 +2679,10 @@ def _deploy_output_artifacts(
         )
 
     sources = {}
-    if target_deploy_dir:
+    if target_deploy_dir and recorded_output_paths is None and not supplementary_paths:
+        # Legacy callers without a recording receipt discover loose companions.
+        # A current run's receipt is authoritative even when it has no database
+        # or companions; never relabel stale files from a reused work directory.
         sources = {
             path.name: path
             for path in sorted(Path(results_folder).iterdir())

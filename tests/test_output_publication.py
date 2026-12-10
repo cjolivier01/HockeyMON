@@ -32,36 +32,56 @@ def _assert_no_staging(directory):
     assert not list(directory.glob(".hm-publish-*"))
 
 
-def should_publish_complete_independent_copies_with_tracking_last(tmp_path, monkeypatch):
+@pytest.mark.parametrize("label", ["", "trial"])
+def should_publish_complete_independent_copies_with_tracking_last(tmp_path, monkeypatch, label):
+    from hmlib.utils.output_label import add_output_label
+
     sources = _sources(tmp_path / "work")
+    video = tmp_path / "work" / "zgame-tracking_output.mp4"
+    video.write_bytes(b"video")
+    sources[video.name] = video
+    sources = {str(add_output_label(name, label)): path for name, path in sources.items()}
+    tracking = str(add_output_label("tracking.csv", label))
+    tracking_output = publication.artifact_name(tracking, 1)
     destination = tmp_path / "game"
     links = []
     original_link = os.link
+    original_sync = publication._sync_directory
+    events = []
+
+    def sync(directory):
+        original_sync(directory)
+        events.append("sync")
 
     def link(source, target, **kwargs):
         assert (
             Path(source).read_bytes()
             == sources[Path(target).stem.removesuffix("-1") + Path(target).suffix].read_bytes()
         )
-        if Path(target).name == "tracking-1.csv":
+        if Path(target).name == tracking_output:
+            assert events[-1] == "sync"
             assert all(
                 (destination / publication.artifact_name(name, 1)).exists()
                 for name in sources
-                if name != "tracking.csv"
+                if name != tracking
             )
         links.append(Path(target).name)
+        events.append(Path(target).name)
         original_link(source, target, **kwargs)
 
     monkeypatch.setattr(publication.os, "link", link)
-    result = publication.publish_artifacts(sources, destination, suffix=1, exact=True)
+    monkeypatch.setattr(publication, "_sync_directory", sync)
+    result = publication.publish_artifacts(
+        sources, destination, suffix=1, exact=True, output_label=label
+    )
     assert result.suffix == 1
-    assert links[-1] == "tracking-1.csv"
+    assert links[-1] == tracking_output
     for name, source in sources.items():
         assert result.files[name].read_bytes() == source.read_bytes()
         assert result.files[name].stat().st_ino != source.stat().st_ino
         assert result.files[name].stat().st_mode == source.stat().st_mode
-    sources["tracking.csv"].write_bytes(b"changed")
-    assert result.files["tracking.csv"].read_bytes() != b"changed"
+    sources[tracking].write_bytes(b"changed")
+    assert result.files[tracking].read_bytes() != b"changed"
     _assert_no_staging(destination)
 
 
@@ -595,3 +615,31 @@ def should_publish_labeled_audio_from_the_actual_writer_path(tmp_path, explicit)
         "custom--trial-4.mp4" if explicit else "game-tracking_output-with-audio--trial-1.mp4"
     )
     assert result.read_bytes() == b"recorded audio and video"
+
+
+@pytest.mark.parametrize("current_companion", [False, True])
+def should_publish_only_current_labeled_companions_without_telemetry(tmp_path, current_companion):
+    from hmlib.cli.hmtrack import _deploy_output_artifacts
+
+    work = tmp_path / "work"
+    work.mkdir()
+    (work / "pose--first.csv").write_bytes(b"old run")
+    current = work / "pose--second.csv"
+    current.write_bytes(b"current run")
+    destination = tmp_path / "game"
+    result = _deploy_output_artifacts(
+        output_video_path=None,
+        output_video=None,
+        results_folder=str(work),
+        target_deploy_dir=str(destination),
+        game_id="game",
+        telemetry_path=None,
+        supplementary_paths=(current,) if current_companion else (),
+        recorded_output_paths=(),
+        output_label="second",
+    )
+    assert result is None
+    files = _visible(destination) if destination.exists() else []
+    assert files == (["pose--second-1.csv"] if current_companion else [])
+    if current_companion:
+        assert (destination / files[0]).read_bytes() == b"current run"

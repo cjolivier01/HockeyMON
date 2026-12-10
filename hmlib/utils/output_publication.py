@@ -34,7 +34,8 @@ def artifact_name(name: str, suffix: int) -> str:
 
 
 def _is_discovery_marker(name: str) -> bool:
-    stem = re.sub(r"(?:--[A-Za-z0-9_]+)?-\d+$", "", Path(name).stem)
+    stem = re.sub(r"-\d+$", "", Path(name).stem)
+    stem = re.sub(r"--[A-Za-z0-9_]+$", "", stem)
     return (
         stem == "tracking"
         or stem.endswith("-tracking")

@@ -744,8 +744,11 @@ def telemetry(fd, request, context):
 
 
 def companion(fd, name, context):
+    # The canonical suffix is descriptive; legacy prefix matching must never
+    # consume the artifact role and interpret label text as a schema name.
+    schema_name = re.sub(r"--[A-Za-z0-9_]+(?=\.[^.]+$)", "", name)
     data = read_fd(fd, MAX_METADATA)
-    if re.fullmatch(r"(?:.*?[-_])?rink_mask_[0-9]+(?:--[A-Za-z0-9_]+)?\.png", name):
+    if re.fullmatch(r"(?:.*[-_])?rink_mask_[0-9]+\.png", schema_name):
         result = png(data)
         if (
             context.get("geometries")
@@ -753,13 +756,13 @@ def companion(fd, name, context):
         ):
             raise ValueError("Program mask companion belongs to another canvas")
         return result
-    if name.endswith("recording_segments.json"):
+    if schema_name.endswith("recording_segments.json"):
         # Browser controls cannot toggle recording. Segmented archives need a
         # separate admission contract (and repeated output roles) before adoption.
         raise ValueError("Segmented Program recordings are not admitted")
     match = re.fullmatch(
-        r"(?:.*?[-_])?(tracking|detections|camera|camera_fast|pose|poses|actions|camera_policy|camera_fast_policy)(?:--[A-Za-z0-9_]+)?\.csv",
-        name,
+        r"(?:.*[-_])?(tracking|detections|camera|camera_fast|pose|poses|actions|camera_policy|camera_fast_policy)\.csv",
+        schema_name,
     )
     if not match:
         raise ValueError("Unsupported Program metadata schema")
