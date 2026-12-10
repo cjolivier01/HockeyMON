@@ -1,13 +1,12 @@
-from __future__ import absolute_import, division, print_function
-
 import argparse
 import copy
 import logging
 from collections import OrderedDict
+from collections.abc import Callable, Mapping, Sequence
 from collections.abc import Mapping as MappingABC
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Callable, Dict, Mapping, Optional, Sequence, Union
+from typing import Any, ClassVar
 
 import yaml
 
@@ -46,12 +45,12 @@ _BLEND_RENDERER_PATHS = {
 }
 
 
-def _validate_persisted_blend_renderer(config: Dict[str, Any]) -> None:
+def _validate_persisted_blend_renderer(config: dict[str, Any]) -> None:
     """Refuse a persisted mode that the selected stitcher cannot render."""
     effective = resolve_global_refs(copy.deepcopy(config))
     stitching = get_nested_value(effective, "stitching", {}) or {}
     if not isinstance(stitching, dict):
-        raise ValueError("stitching config must be a mapping")
+        raise ValueError("stitching config must be a mapping")  # noqa: TRY004
     # The shared keys are what hmtrack and other graph presets inherit, even
     # when this command overrides its own Aspen plugin to use another renderer.
     shared = resolve_blend_settings(stitching)
@@ -67,7 +66,9 @@ def _validate_persisted_blend_renderer(config: Dict[str, Any]) -> None:
     ):
         return
     if not isinstance(params, dict):
-        raise ValueError("aspen.plugins.stitching.params must be a mapping")
+        raise ValueError(  # noqa: TRY004 - Existing public error type.
+            "aspen.plugins.stitching.params must be a mapping"
+        )
     # An explicit null in the plugin parameters means the StitchingPlugin's
     # constructor default, not a fallback to the shared key.
     graph = resolve_blend_settings(
@@ -113,20 +114,20 @@ def _first_non_none(values: Sequence[Any]) -> Any:
     return None
 
 
-def _read_config_value(config: Dict[str, Any], cfg_paths: Union[str, Sequence[str]]) -> Any:
+def _read_config_value(config: dict[str, Any], cfg_paths: str | Sequence[str]) -> Any:
     if isinstance(cfg_paths, str):
         return get_nested_value(config, cfg_paths, None)
     return [get_nested_value(config, path, None) for path in cfg_paths]
 
 
 @lru_cache(maxsize=1)
-def _load_baseline_runtime_config() -> Dict[str, Any]:
+def _load_baseline_runtime_config() -> dict[str, Any]:
     cfg = get_config(resolve_globals=False)
     normalize_runtime_config(cfg)
     return cfg
 
 
-def _get_baseline_runtime_config() -> Dict[str, Any]:
+def _get_baseline_runtime_config() -> dict[str, Any]:
     return copy.deepcopy(_load_baseline_runtime_config())
 
 
@@ -142,7 +143,7 @@ def _format_baseline_value(value: Any) -> str:
     try:
         dumped = yaml.safe_dump(value, default_flow_style=True, sort_keys=False).strip()
         return dumped if dumped else repr(value)
-    except Exception:
+    except Exception:  # noqa: BLE001 - Preserve the existing fallback/error contract.
         return repr(value)
 
 
@@ -150,8 +151,8 @@ def _is_cli_arg_selected(
     args: Any,
     name: str,
     *,
-    parser: Optional[argparse.ArgumentParser] = None,
-    explicit_arg_names: Optional[Sequence[str]] = None,
+    parser: argparse.ArgumentParser | None = None,
+    explicit_arg_names: Sequence[str] | None = None,
 ) -> bool:
     raw_value = _get_arg_value(args, name)
     if raw_value is _MISSING_ARG or raw_value is None:
@@ -162,12 +163,12 @@ def _is_cli_arg_selected(
     if parser is not None:
         try:
             return raw_value != parser.get_default(name)
-        except Exception:
+        except Exception:  # noqa: BLE001 - Preserve the existing fallback/error contract.
             return True
     return True
 
 
-def _has_nested_key(dct: Dict[str, Any], key_str: str) -> bool:
+def _has_nested_key(dct: dict[str, Any], key_str: str) -> bool:
     cur: Any = dct
     for key in key_str.split("."):
         if not isinstance(cur, dict) or key not in cur:
@@ -179,14 +180,14 @@ def _has_nested_key(dct: Dict[str, Any], key_str: str) -> bool:
 def _coerce_aspen_queue_size(value: Any) -> Any:
     try:
         return max(1, int(value))
-    except Exception:
+    except Exception:  # noqa: BLE001 - Preserve the existing fallback/error contract.
         return _SKIP_CONFIG_VALUE
 
 
 def _coerce_aspen_max_concurrent(value: Any) -> Any:
     try:
         return max(1, int(value))
-    except Exception:
+    except Exception:  # noqa: BLE001 - Preserve the existing fallback/error contract.
         return _SKIP_CONFIG_VALUE
 
 
@@ -195,7 +196,7 @@ def _debug_to_play_tracker(value: Any) -> Any:
         if isinstance(value, str):
             value = int(value)
         return True if int(value) >= 1 else _SKIP_CONFIG_VALUE
-    except Exception:
+    except Exception:  # noqa: BLE001 - Preserve the existing fallback/error contract.
         return _SKIP_CONFIG_VALUE
 
 
@@ -235,14 +236,14 @@ def _rewrite_legacy_runtime_override_key(key_path: str) -> str:
 
 
 def _iter_arg_config_updates(
-    config: Optional[Dict[str, Any]],
+    config: dict[str, Any] | None,
     args: Any,
     *,
-    arg_to_config: Mapping[str, Union[str, Sequence[str]]],
-    value_map: Mapping[str, Union[Mapping[Any, Any], Callable[[Any], Any]]],
+    arg_to_config: Mapping[str, str | Sequence[str]],
+    value_map: Mapping[str, Mapping[Any, Any] | Callable[[Any], Any]],
     setdefault_args: Sequence[str] = (),
-    parser: Optional[argparse.ArgumentParser] = None,
-    explicit_arg_names: Optional[Sequence[str]] = None,
+    parser: argparse.ArgumentParser | None = None,
+    explicit_arg_names: Sequence[str] | None = None,
 ):
     if isinstance(config, dict):
         normalize_runtime_config(config)
@@ -270,7 +271,7 @@ def _iter_arg_config_updates(
                     mapped_value = mapper(raw_value)
                 if mapped_value is _SKIP_CONFIG_VALUE:
                     continue
-            except Exception:
+            except Exception:  # noqa: BLE001 - Preserve the existing fallback/error contract.
                 logger.warning("Invalid config override for %s: %r", arg_name, raw_value)
                 continue
         if isinstance(cfg_paths, str):
@@ -299,9 +300,7 @@ def _iter_arg_config_updates(
             yield arg_name, path, mapped_value
 
 
-def _iter_config_override_updates(
-    config: Optional[Dict[str, Any]], overrides: Optional[Sequence[str]]
-):
+def _iter_config_override_updates(config: dict[str, Any] | None, overrides: Sequence[str] | None):
     if isinstance(config, dict):
         normalize_runtime_config(config)
     for ov in overrides or ():
@@ -321,7 +320,7 @@ def _iter_config_override_updates(
                     pval = float(sval)
                 else:
                     pval = int(sval)
-            except Exception:
+            except Exception:  # noqa: BLE001 - Preserve the existing fallback/error contract.
                 pval = sval
         if isinstance(config, dict) and not _has_nested_key(config, key_path):
             raise KeyError(f"Unknown config override key: {key_path!r}")
@@ -347,7 +346,7 @@ def copy_opts(src: object, dest: object, parser: argparse.ArgumentParser):
     return dest
 
 
-class hm_opts(object):
+class hm_opts:
     """Shared command-line options used by most HockeyMON tools.
 
     The :meth:`parser` static method populates an :class:`argparse.ArgumentParser`
@@ -358,13 +357,13 @@ class hm_opts(object):
     @see @ref hmlib.utils.progress_bar.ProgressBar "ProgressBar" for progress UI controls.
     """
 
-    def __init__(self, parser: argparse.ArgumentParser = None):
+    def __init__(self, parser: argparse.ArgumentParser | None = None):
         if parser is None:
             parser = argparse.ArgumentParser()
         self._parser: argparse.ArgumentParser = self.parser(parser)
 
     @staticmethod
-    def parser(parser: argparse.ArgumentParser = None):
+    def parser(parser: argparse.ArgumentParser | None = None):
         if parser is None:
             parser = argparse.ArgumentParser()
         parser.add_argument(
@@ -516,10 +515,7 @@ class hm_opts(object):
             dest="label",
             type=str,
             default=None,
-            help=(
-                "Optional label prepended to output filenames (videos/CSVs), e.g. "
-                "'my_test-1234_tracking_output.mkv'."
-            ),
+            help=("Alias for --output-label. Adds --LABEL before the numeric output generation."),
         )
         io.add_argument(
             "--output-label",
@@ -527,8 +523,8 @@ class hm_opts(object):
             type=str,
             default=None,
             help=(
-                "Optional label used for output filenames (primarily for experiment/variant runs). "
-                "Most users should prefer --label."
+                "Optional note or job name on output artifacts, before the final -N index. "
+                "Spaces and hyphens become underscores; at most 64 filename characters."
             ),
         )
         io.add_argument(
@@ -1884,7 +1880,7 @@ class hm_opts(object):
 
     @staticmethod
     def collect_explicit_arg_names(
-        parser: argparse.ArgumentParser, argv: Optional[Sequence[str]] = None
+        parser: argparse.ArgumentParser, argv: Sequence[str] | None = None
     ) -> set[str]:
         """Return argparse dest names explicitly present in ``argv``."""
         if argv is None:
@@ -1908,11 +1904,11 @@ class hm_opts(object):
 
     @staticmethod
     def _resolve_explicit_arg_names(
-        parser: Optional[argparse.ArgumentParser],
-        explicit_arg_names: Optional[Sequence[str]],
+        parser: argparse.ArgumentParser | None,
+        explicit_arg_names: Sequence[str] | None,
         *,
         require_parser: bool = False,
-    ) -> Optional[set[str]]:
+    ) -> set[str] | None:
         if explicit_arg_names is not None:
             return set(explicit_arg_names)
         if parser is None:
@@ -1925,12 +1921,12 @@ class hm_opts(object):
         return hm_opts.collect_explicit_arg_names(parser)
 
     # TODO: How can this be generalized with the nesting in the yaml?
-    CONFIG_TO_ARGS = [
+    CONFIG_TO_ARGS: ClassVar[list[str]] = [
         # "model.tracker.pre_hm": "pre_hm",
         "model.tracker",
         "debug",
     ]
-    ARG_TO_CONFIG_MAP: Mapping[str, Union[str, Sequence[str]]] = OrderedDict(
+    ARG_TO_CONFIG_MAP: Mapping[str, str | Sequence[str]] = OrderedDict(
         [
             ("aspen_threaded", ["aspen.pipeline.threaded", "aspen.threaded_trunks"]),
             ("aspen_thread_queue_size", "aspen.pipeline.queue_size"),
@@ -2006,7 +2002,7 @@ class hm_opts(object):
             ("no_wide_start", "play_tracker.no_wide_start"),
         ]
     )
-    ARG_VALUE_MAP: Mapping[str, Union[Mapping[Any, Any], Callable[[Any], Any]]] = {
+    ARG_VALUE_MAP: Mapping[str, Mapping[Any, Any] | Callable[[Any], Any]] = {
         "aspen_threaded": bool,
         "aspen_thread_queue_size": _coerce_aspen_queue_size,
         "aspen_max_concurrent": _coerce_aspen_max_concurrent,
@@ -2049,8 +2045,8 @@ class hm_opts(object):
         "no_plot_tracking_circles": {True: False},
         "debug": _debug_to_play_tracker,
     }
-    ARG_SETDEFAULT = {"output_file", "save_frame_dir"}
-    INIT_ARG_TO_CONFIG_MAP: Mapping[str, Union[str, Sequence[str]]] = OrderedDict(
+    ARG_SETDEFAULT: ClassVar[set[str]] = {"output_file", "save_frame_dir"}
+    INIT_ARG_TO_CONFIG_MAP: Mapping[str, str | Sequence[str]] = OrderedDict(
         [
             ("camera_controller", "rink.camera.controller"),
             ("camera_model", "rink.camera.camera_model"),
@@ -2088,7 +2084,7 @@ class hm_opts(object):
             ),
         ]
     )
-    INIT_ARG_VALUE_MAP: Mapping[str, Union[Mapping[Any, Any], Callable[[Any], Any]]] = {
+    INIT_ARG_VALUE_MAP: Mapping[str, Mapping[Any, Any] | Callable[[Any], Any]] = {
         "cam_ignore_largest": bool,
         "camera_window": int,
         "stop_on_dir_change_delay": int,
@@ -2104,7 +2100,7 @@ class hm_opts(object):
         "overshoot_stop_delay_count": int,
         "post_nonstop_stop_delay_count": int,
     }
-    ALL_YAML_ARG_TO_CONFIG_MAP: Mapping[str, Union[str, Sequence[str]]] = OrderedDict(
+    ALL_YAML_ARG_TO_CONFIG_MAP: Mapping[str, str | Sequence[str]] = OrderedDict(
         list(ARG_TO_CONFIG_MAP.items()) + list(INIT_ARG_TO_CONFIG_MAP.items())
     )
     CONFIG_TO_ARG_VALUE_MAP: Mapping[str, Callable[[Any], Any]] = {
@@ -2123,7 +2119,7 @@ class hm_opts(object):
         "show_scaled": [("video_out.show_image", lambda _: True)],
     }
     PRIVATE_CONFIG_ARG_TO_CONFIG_MAP: Mapping[str, str | Sequence[str]] = ALL_YAML_ARG_TO_CONFIG_MAP
-    PRIVATE_CONFIG_VALUE_MAP: Mapping[str, Union[Mapping[Any, Any], Callable[[Any], Any]]] = {
+    PRIVATE_CONFIG_VALUE_MAP: Mapping[str, Mapping[Any, Any] | Callable[[Any], Any]] = {
         **ARG_VALUE_MAP,
         **INIT_ARG_VALUE_MAP,
     }
@@ -2173,7 +2169,7 @@ class hm_opts(object):
         return parser
 
     @staticmethod
-    def _effective_runtime_config(opt: Any) -> Optional[Dict[str, Any]]:
+    def _effective_runtime_config(opt: Any) -> dict[str, Any] | None:
         game_cfg = getattr(opt, "game_config", None)
         if isinstance(game_cfg, dict):
             normalize_runtime_config(game_cfg)
@@ -2189,7 +2185,7 @@ class hm_opts(object):
         return cfg
 
     @staticmethod
-    def _config_value_for_arg(config: Dict[str, Any], arg_name: str) -> Any:
+    def _config_value_for_arg(config: dict[str, Any], arg_name: str) -> Any:
         cfg_paths = hm_opts.ALL_YAML_ARG_TO_CONFIG_MAP[arg_name]
         raw_value = _read_config_value(config, cfg_paths)
         if isinstance(raw_value, list):
@@ -2207,8 +2203,8 @@ class hm_opts(object):
     @staticmethod
     def _normalize_yaml_backed_namespace_defaults(
         opt: Any,
-        parser: Optional[argparse.ArgumentParser],
-        explicit_arg_names: Optional[Sequence[str]] = None,
+        parser: argparse.ArgumentParser | None,
+        explicit_arg_names: Sequence[str] | None = None,
     ) -> Any:
         if opt is None or parser is None:
             return opt
@@ -2248,10 +2244,10 @@ class hm_opts(object):
     @staticmethod
     def sync_args_from_config(
         opt: Any,
-        parser: Optional[argparse.ArgumentParser] = None,
-        config: Optional[Dict[str, Any]] = None,
-        explicit_arg_names: Optional[Sequence[str]] = None,
-        arg_to_config: Optional[Mapping[str, Union[str, Sequence[str]]]] = None,
+        parser: argparse.ArgumentParser | None = None,
+        config: dict[str, Any] | None = None,
+        explicit_arg_names: Sequence[str] | None = None,
+        arg_to_config: Mapping[str, str | Sequence[str]] | None = None,
     ) -> Any:
         if opt is None:
             return opt
@@ -2287,13 +2283,13 @@ class hm_opts(object):
 
     @staticmethod
     def apply_arg_config_overrides(
-        config: Dict[str, Any],
+        config: dict[str, Any],
         args: Any,
-        arg_to_config: Optional[Mapping[str, Union[str, Sequence[str]]]] = None,
-        value_map: Optional[Mapping[str, Union[Mapping[Any, Any], Callable[[Any], Any]]]] = None,
-        setdefault_args: Optional[Sequence[str]] = None,
-        parser: Optional[argparse.ArgumentParser] = None,
-        explicit_arg_names: Optional[Sequence[str]] = None,
+        arg_to_config: Mapping[str, str | Sequence[str]] | None = None,
+        value_map: Mapping[str, Mapping[Any, Any] | Callable[[Any], Any]] | None = None,
+        setdefault_args: Sequence[str] | None = None,
+        parser: argparse.ArgumentParser | None = None,
+        explicit_arg_names: Sequence[str] | None = None,
     ) -> bool:
         """Apply CLI-ish overrides to a config dict using dot-path mappings."""
         if not isinstance(config, dict) or args is None:
@@ -2314,12 +2310,12 @@ class hm_opts(object):
                 set_nested_value(config, path, mapped_value)
             except Exception as ex:
                 logger.error("Failed to set config value for %s: %s", path, ex)
-                raise ex
+                raise
             changed = True
         return changed
 
     @staticmethod
-    def apply_config_overrides(config: Dict[str, Any], overrides: Optional[Sequence[str]]) -> bool:
+    def apply_config_overrides(config: dict[str, Any], overrides: Sequence[str] | None) -> bool:
         """Apply generic dot-path overrides (``key=value``) to a config dict.
 
         Override keys must already exist in the config; unknown paths raise.
@@ -2337,9 +2333,9 @@ class hm_opts(object):
     def persist_private_config_overrides(
         args: Any,
         *,
-        parser: Optional[argparse.ArgumentParser] = None,
-        config: Optional[Dict[str, Any]] = None,
-        explicit_arg_names: Optional[Sequence[str]] = None,
+        parser: argparse.ArgumentParser | None = None,
+        config: dict[str, Any] | None = None,
+        explicit_arg_names: Sequence[str] | None = None,
         verbose: bool = True,
     ) -> bool:
         """Write explicit YAML-backed CLI overrides into the per-game private config."""
@@ -2429,7 +2425,7 @@ class hm_opts(object):
         return changed
 
     @staticmethod
-    def init(opt, parser: Optional[argparse.ArgumentParser] = None):
+    def init(opt, parser: argparse.ArgumentParser | None = None):
         # Normalize some conflicting arguments
         if opt.serial:
             opt.cache_size = 0
@@ -2490,7 +2486,7 @@ class hm_opts(object):
                     import torch
 
                     cuda_ok = bool(torch.cuda.is_available())
-                except Exception:
+                except Exception:  # noqa: BLE001 - Preserve the existing fallback/error contract.
                     cuda_ok = False
                 if cuda_ok:
                     try:
@@ -2506,10 +2502,10 @@ class hm_opts(object):
 
                             if importlib.util.find_spec("PyNvVideoCodec") is not None:
                                 chosen = "pynvcodec"
-                    except Exception:
+                    except Exception:  # noqa: BLE001 - Optional decoder probe.
                         chosen = "cv2"
                 opt.video_stream_decode_method = chosen
-        except Exception:
+        except Exception:  # noqa: BLE001, S110 - Preserve the existing fallback/error contract.
             pass
 
         for key in hm_opts.CONFIG_TO_ARGS:
@@ -2868,10 +2864,10 @@ def generate_yaml_args_code(parser: argparse.ArgumentParser, yaml_file_path: Pat
         components = snake_str.split("-")
         return " ".join(x.title() for x in components)
 
-    def process_yaml_items(prefix: str, data: Union[Dict[str, Any], Any]) -> None:
+    def process_yaml_items(prefix: str, data: dict[str, Any] | Any) -> None:
         if isinstance(data, dict):
             for key, value in data.items():
-                if key.endswith("_description") or key.endswith("_type"):
+                if key.endswith(("_description", "_type")):
                     # Skip _description and _type entries for now
                     continue
 
@@ -2893,7 +2889,7 @@ def generate_yaml_args_code(parser: argparse.ArgumentParser, yaml_file_path: Pat
             # Check if the argument already exists in the parser
             if not any(arg_name == action.dest for action in parser._actions):
                 # Generate the code to add the argument to the parser
-                code_line = f"parser.add_argument('--{arg_name}', default={repr(data)}, type={value_type.__name__}, help='{description}')"
+                code_line = f"parser.add_argument('--{arg_name}', default={data!r}, type={value_type.__name__}, help='{description}')"
                 code_lines.append(code_line)
 
     process_yaml_items("", yaml_data)

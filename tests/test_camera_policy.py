@@ -50,9 +50,9 @@ def _export(directory, changes=(1, 5, 9), label=None):
             }
         )
     plugin.finalize()
-    prefix = f"{label}_" if label else ""
-    (directory / f"{prefix}tracking.csv").write_text("".join(rows))
-    return directory / f"{prefix}camera.csv"
+    suffix = f"--{label}" if label else ""
+    (directory / f"tracking{suffix}.csv").write_text("".join(rows))
+    return directory / f"camera{suffix}.csv"
 
 
 def _paths(directory, suffix=""):
@@ -114,9 +114,9 @@ def should_preserve_label_and_generation_when_publishing_policy_companion(tmp_pa
     _export(work, label="experiment")
     source_files = {path.name: path for path in work.glob("*.csv")}
     published = output_publication.publish_artifacts(source_files, game, suffix=7)
-    camera = published.files["experiment_camera.csv"]
-    assert camera.name == "experiment_camera-7.csv"
-    assert camera_policy_path(camera).name == "experiment_camera_policy-7.csv"
+    camera = published.files["camera--experiment.csv"]
+    assert camera.name == "camera--experiment-7.csv"
+    assert camera_policy_path(camera).name == "camera_policy--experiment-7.csv"
     assert read_camera_policy_boundaries(camera, range(1, 13)) == {1, 5, 9}
 
 

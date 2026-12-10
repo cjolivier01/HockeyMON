@@ -11,9 +11,9 @@ import hashlib
 import json
 import re
 import sqlite3
+from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Iterable, Iterator
 
 APPLICATION_ID = 1213027156
 SCHEMA_VERSION = 1
@@ -46,9 +46,11 @@ def database_filename(game_id: str, generation: int) -> str:
 
 
 def database_generation(filename: str) -> int | None:
-    match = re.fullmatch(r".+_telemetry-(\d+)\.(?:db|sqlite)", filename)
+    match = re.fullmatch(r".+_telemetry(?:--[A-Za-z0-9_]+)?-(\d+)\.(?:db|sqlite)", filename)
     if match is None:
-        match = re.fullmatch(r"(?:hm|hstream)_telemetry(?:-(\d+))?\.(?:db|sqlite)", filename)
+        match = re.fullmatch(
+            r"(?:hm|hstream)_telemetry(?:--[A-Za-z0-9_]+)?(?:-(\d+))?\.(?:db|sqlite)", filename
+        )
     if match is None:
         return None
     generation = int(match[1]) if match[1] is not None else 0

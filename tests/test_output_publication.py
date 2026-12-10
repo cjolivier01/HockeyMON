@@ -511,3 +511,51 @@ def should_version_explicit_audio_basename_and_reject_zero(tmp_path, monkeypatch
         game_audio.transfer_audio("game", "audio.mp4", "video.mkv", str(tmp_path / "custom-0.mp4"))
     with pytest.raises(FileExistsError):
         game_audio.transfer_audio("game", "audio.mp4", "video.mkv", str(published))
+
+
+def should_share_generation_across_labels_and_unlabeled_exports(tmp_path):
+    from hmlib.telemetry.database import database_generation
+    from hmlib.utils.output_publication import publish_artifacts
+
+    source = tmp_path / "source"
+    source.write_bytes(b"complete")
+    destination = tmp_path / "game"
+    names = {"game-tracking_output-with-audio.mp4": source, "game_telemetry.db": source}
+    first = publish_artifacts(names, destination, output_label="camera trial-2")
+    assert first.suffix == 1
+    assert {p.name for p in first.files.values()} == {
+        "game-tracking_output-with-audio--camera_trial_2-1.mp4",
+        "game_telemetry--camera_trial_2-1.db",
+    }
+    second = publish_artifacts(names, destination, output_label="next")
+    third = publish_artifacts(names, destination)
+    assert (second.suffix, third.suffix) == (2, 3)
+    assert database_generation("game_telemetry--camera_trial_2-1.db") == 1
+    assert all(p.read_bytes() == b"complete" for p in first.files.values())
+
+
+def should_version_custom_names_across_labels(tmp_path):
+    from hmlib.utils.output_publication import publish_artifacts
+
+    source = tmp_path / "source"
+    source.write_bytes(b"complete")
+    destination = tmp_path / "game"
+    first = publish_artifacts({"custom.mp4": source}, destination, output_label="first")
+    second = publish_artifacts({"custom.mp4": source}, destination, output_label="second")
+    assert (first.suffix, second.suffix) == (1, 2)
+
+
+def should_reject_unsafe_labels_before_creating_outputs(tmp_path):
+    import pytest
+
+    from hmlib.utils.output_label import normalize_label
+    from hmlib.utils.output_publication import publish_artifacts
+
+    for label in ("../escape", "a/b", "a\\b", "a\nb", "é", "a" * 65, "--"):
+        with pytest.raises(ValueError):
+            publish_artifacts(
+                {"custom.mp4": tmp_path / "source"}, tmp_path / "game", output_label=label
+            )
+    assert not (tmp_path / "game").exists()
+    assert normalize_label("  camera  trial-2  ") == "camera_trial_2"
+    assert normalize_label(" ") == ""

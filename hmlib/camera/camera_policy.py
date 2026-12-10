@@ -5,8 +5,9 @@ from __future__ import annotations
 import csv
 import json
 import re
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Any, Iterable, Optional
+from typing import Any
 
 POLICY_SCHEMA = "hm-camera-policy-v1"
 
@@ -14,18 +15,18 @@ POLICY_SCHEMA = "hm-camera-policy-v1"
 def camera_policy_path(camera_csv: str | Path) -> Path:
     """Pair a camera CSV with its policy file, preserving output labels/suffixes."""
     path = Path(camera_csv)
-    match = re.fullmatch(r"(.*?)(-\d+)?", path.stem)
+    match = re.fullmatch(r"(.*?)(--[A-Za-z0-9_]+)?(-\d+)?", path.stem)
     assert match is not None
-    return path.with_name(f"{match[1]}_policy{match[2] or ''}.csv")
+    return path.with_name(f"{match[1]}_policy{match[2] or ''}{match[3] or ''}.csv")
 
 
 class CameraPolicyRecorder:
     """Freeze the effective policy immediately before each source frame uses it."""
 
     def __init__(self) -> None:
-        self._previous: Optional[dict[str, Any]] = None
+        self._previous: dict[str, Any] | None = None
 
-    def record(self, frame: int, policy: dict[str, Any]) -> Optional[dict[str, Any]]:
+    def record(self, frame: int, policy: dict[str, Any]) -> dict[str, Any] | None:
         # Round-trip before comparison so later in-place UI edits cannot change
         # earlier events; numeric 1 and 1.0 remain equal for no-op controls.
         frozen = json.loads(json.dumps(policy, allow_nan=False, sort_keys=True))
@@ -73,7 +74,7 @@ def read_camera_policy_boundaries(camera_csv: str | Path, camera_frames: Iterabl
             if not valid:
                 raise ValueError(f"Invalid camera policy event in {path}")
             boundaries.append(frame)
-    frames = set(int(frame) for frame in camera_frames)
+    frames = {int(frame) for frame in camera_frames}
     if not boundaries or not frames or boundaries[0] != min(frames):
         raise ValueError(f"Camera policy startup does not match camera CSV: {path}")
     if not set(boundaries).issubset(frames):

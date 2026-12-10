@@ -6,7 +6,7 @@ headerless row contains `Frame,PolicyJSON`. The JSON uses schema
 `hm-camera-policy-v1` and records the startup policy or a subsequent change.
 Output labels, custom camera filenames, and publication generation suffixes
 are shared with each companion: `trial_camera-3.csv` pairs with
-`trial_camera_policy-3.csv`.
+`camera_policy--trial-3.csv`.
 
 The tracker freezes each event after live controls are applied and before that
 frame advances the camera policy. A batch may contain several events. The

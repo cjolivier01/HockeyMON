@@ -52,6 +52,7 @@ def parser() -> argparse.ArgumentParser:
     result.add_argument("--resolve-initial-sources", action="store_true")
     result.add_argument("-g", "--game-id")
     result.add_argument("-c", "--config", action="append", default=[])
+    result.add_argument("--output-label", "--label")
     result.add_argument("--options", action="append", default=[])
     result.add_argument("--enable-sources", default="URI-MULTIPLE")
     result.add_argument("--enable-sinks", default="RENDER")
@@ -466,6 +467,7 @@ def make_plan(
                 "runtime.gpu_memory_profile",
             )
         ) and key not in {
+            "output.label",
             "game.home_is_dark",
             "pipeline.hmplaycropper.plot-player-tracking",
             "pipeline.hmstitcher.properties.high-bit-depth",
@@ -490,6 +492,14 @@ def make_plan(
     set_path(config, "video_out.archive_stitched", "ENCODE_STITCHED_FILE" in sinks)
     set_path(config, "video_out.archive_program_4k", "ENCODE_PROGRAM_4K_FILE" in sinks)
     set_path(config, "video_out.show_youtube", "RTMP" in sinks)
+    if args.output_label is not None:
+        from hmlib.utils.output_label import normalize_label
+
+        chosen_label = normalize_label(args.output_label)
+        set_path(config, "output.label", chosen_label)
+        explicit = strip_options(explicit, {"--label", "--output-label"})
+        explicit += ["--output-label", chosen_label]
+
     # The shared desktop has one RTMP choice. A legacy spare publisher must
     # never bypass that selection; an explicit initial CLI config can request
     # it below, where it participates in the same network/seek receipt.

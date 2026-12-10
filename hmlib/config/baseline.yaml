@@ -1297,6 +1297,8 @@ model:
 
 # Output overlays are independent of local desktop preview preferences.
 output:
+  # Optional note on published artifacts; the final -N remains the run index.
+  label: ""
   rink-map:
     enable: false
     size: compact

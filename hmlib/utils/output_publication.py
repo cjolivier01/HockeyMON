@@ -15,6 +15,7 @@ from pathlib import Path
 
 from hmlib.telemetry.database import database_generation
 from hmlib.utils.finalization import finalize_resources
+from hmlib.utils.output_label import add_output_label, normalize_label
 
 
 @dataclass(frozen=True)
@@ -33,7 +34,7 @@ def artifact_name(name: str, suffix: int) -> str:
 
 
 def _is_discovery_marker(name: str) -> bool:
-    stem = re.sub(r"-\d+$", "", Path(name).stem)
+    stem = re.sub(r"(?:--[A-Za-z0-9_]+)?-\d+$", "", Path(name).stem)
     return (
         stem == "tracking"
         or stem.endswith("-tracking")
@@ -87,6 +88,7 @@ def publish_artifacts(
     exact: bool = False,
     generation_directories: Sequence[str | Path] = (),
     kinds: Mapping[str, str] | None = None,
+    output_label: str = "",
 ) -> PublishedArtifacts:
     """Copy a generation into destination storage and publish tracking last.
 
@@ -110,6 +112,7 @@ def publish_artifacts(
     ``kinds`` carries the producer's logical video/telemetry roles into the
     desktop receipt; filenames and game IDs never determine those roles.
     """
+    output_label = normalize_label(output_label)
     directory = Path(directory)
     web_program = "HM_WEB_PROGRAM_REQUEST" in os.environ
     if web_program:
@@ -156,7 +159,7 @@ def publish_artifacts(
             suffix = max(1, suffix)
             patterns = [
                 re.compile(
-                    rf"^{re.escape(Path(name).stem)}(?:-(\d+))?{re.escape(Path(name).suffix)}$"
+                    rf"^{re.escape(re.sub(r'--[A-Za-z0-9_]+$', '', Path(name).stem))}(?:--[A-Za-z0-9_]+)?(?:-(\d+))?{re.escape(Path(name).suffix)}$"
                 )
                 for name in names
             ]
@@ -164,21 +167,23 @@ def publish_artifacts(
                 [
                     re.compile(
                         r"^(?:.*-)?(?:tracking|stitched|program_8k|program_4k|program_mobile)"
-                        r"_output(?:-with-audio)?"
+                        r"_output(?:-with-audio)?(?:--[A-Za-z0-9_]+)?"
                         r"(?:-(\d+))?\.(?:mp4|mkv|mov|m4v|avi)(?:\.hstream-pin)?$",
                         re.IGNORECASE,
                     ),
                     re.compile(
                         r"^(?:tracking|detections|camera|camera_fast|hstream_frame_index|"
-                        r"hstream_config_events)(?:-(\d+))?\.csv$"
+                        r"hstream_config_events)(?:--[A-Za-z0-9_]+)?(?:-(\d+))?\.csv$"
                     ),
                     re.compile(
                         r"^(?:rink_mask_\d+|hstream_telemetry|hstream_replay)"
-                        r"(?:-(\d+))?\.(?:png|json|jsonl)$"
+                        r"(?:--[A-Za-z0-9_]+)?(?:-(\d+))?\.(?:png|json|jsonl)$"
                     ),
                 ]
             )
-            patterns.append(re.compile(r"^.+_telemetry(?:-(\d+))?\.(?:db|sqlite)$"))
+            patterns.append(
+                re.compile(r"^.+_telemetry(?:--[A-Za-z0-9_]+)?(?:-(\d+))?\.(?:db|sqlite)$")
+            )
             for history in {directory, *(Path(path) for path in generation_directories)}:
                 if not history.exists():
                     continue
@@ -188,7 +193,8 @@ def publish_artifacts(
                         if match:
                             suffix = max(suffix, int(match.group(1) or 0) + 1)
         candidates = {
-            name: directory / (name if literal_names else artifact_name(name, suffix))
+            name: directory
+            / add_output_label(name if literal_names else artifact_name(name, suffix), output_label)
             for name in names
         }
         if (
@@ -203,7 +209,10 @@ def publish_artifacts(
             if exact:
                 raise FileExistsError(f"Output generation {suffix} already exists in {directory}")
             suffix += 1
-            candidates = {name: directory / artifact_name(name, suffix) for name in names}
+            candidates = {
+                name: directory / add_output_label(artifact_name(name, suffix), output_label)
+                for name in names
+            }
 
         staged: dict[str, tuple[Path, tuple[int, int]]] = {}
         published: list[tuple[Path, tuple[int, int]]] = []

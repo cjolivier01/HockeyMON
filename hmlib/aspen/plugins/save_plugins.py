@@ -19,7 +19,7 @@ from hmlib.tracking_utils.tracking_dataframe import TrackingDataFrame
 from hmlib.tracking_utils.utils import get_track_mask
 from hmlib.utils.finalization import finalize_resources
 from hmlib.utils.gpu import StreamTensorBase, unwrap_tensor
-from hmlib.utils.path import add_prefix_to_filename
+from hmlib.utils.output_label import add_output_label
 
 from .base import Plugin
 
@@ -47,7 +47,7 @@ def _apply_output_label(filename: str, context: dict[str, Any]) -> str:
     label = _output_label(context)
     if not label:
         return filename
-    return str(add_prefix_to_filename(filename, label))
+    return str(add_output_label(filename, label))
 
 
 def _apply_track_mask(inst, tids, tlbr, scores, labels):

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import types
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any
 
 import pytest
 import yaml
@@ -28,20 +28,20 @@ class _DummyAspenNet(_TORCH_MODULE_BASE):
     def __init__(
         self,
         name: str,
-        graph_cfg: Dict[str, Any],
-        shared: Dict[str, Any] | None = None,
+        graph_cfg: dict[str, Any],
+        shared: dict[str, Any] | None = None,
         **_: Any,
     ):  # type: ignore[override]
         super().__init__()
         self.name = name
         self.graph_cfg = graph_cfg
         self.shared = dict(shared or {})
-        self.calls: List[Dict[str, Any]] = []
+        self.calls: list[dict[str, Any]] = []
 
     def to(self, *args: Any, **kwargs: Any):  # pragma: no cover - trivial passthrough
         return self
 
-    def forward(self, context: Dict[str, Any]):  # type: ignore[override]
+    def forward(self, context: dict[str, Any]):  # type: ignore[override]
         # Capture the per-frame context passed from stitch_videos.
         self.calls.append(dict(context))
         return context
@@ -84,9 +84,9 @@ class _DummyStitchDataset:
 
 
 def should_build_aspen_pipeline_for_stitching(monkeypatch, tmp_path):
-    captured_net: Dict[str, _DummyAspenNet] = {}
+    captured_net: dict[str, _DummyAspenNet] = {}
 
-    def _make_dummy_aspen(name: str, graph_cfg: Dict[str, Any], shared: Dict[str, Any] | None = None, **kwargs: Any):  # type: ignore[override]
+    def _make_dummy_aspen(name: str, graph_cfg: dict[str, Any], shared: dict[str, Any] | None = None, **kwargs: Any):  # type: ignore[override]
         net = _DummyAspenNet(name=name, graph_cfg=graph_cfg, shared=shared, **kwargs)
         captured_net["net"] = net
         return net
@@ -109,7 +109,7 @@ def should_build_aspen_pipeline_for_stitching(monkeypatch, tmp_path):
         game_id: str,
         stitch_frame_time: str | None,
         ignore_private_config: bool,
-        game_config: Dict[str, Any] | None,
+        game_config: dict[str, Any] | None,
     ):
         # Return a dummy project path and zero offsets.
         captured_net["configure_game_id"] = game_id
@@ -125,6 +125,8 @@ def should_build_aspen_pipeline_for_stitching(monkeypatch, tmp_path):
     )
 
     args = types.SimpleNamespace(
+        output_label=None,
+        label=None,
         profiler=None,
         max_blend_levels=None,
         skip_final_video_save=False,
@@ -229,6 +231,8 @@ def should_offer_blend_repair_before_calibration(monkeypatch, tmp_path) -> None:
     monkeypatch.setattr(stitch_ui_plugin, "repair_blend_before_stitch", repair)
     monkeypatch.setattr(stitch_cli, "configure_video_stitching", configure, raising=False)
     args = types.SimpleNamespace(
+        output_label=None,
+        label=None,
         ignore_private_config=False,
         config_overrides=[],
         explicit_arg_names=set(),
@@ -251,7 +255,7 @@ def should_offer_blend_repair_before_calibration(monkeypatch, tmp_path) -> None:
 
 
 def should_use_configured_stitch_frame_time_for_base_offset(monkeypatch, tmp_path):
-    captured: Dict[str, Any] = {}
+    captured: dict[str, Any] = {}
 
     monkeypatch.setattr(stitch_cli, "AspenNet", _DummyAspenNet, raising=False)
     monkeypatch.setattr(stitch_cli, "BasicVideoInfo", _DummyVideoInfo, raising=False)
@@ -270,7 +274,7 @@ def should_use_configured_stitch_frame_time_for_base_offset(monkeypatch, tmp_pat
         game_id: str,
         stitch_frame_time: str | None,
         ignore_private_config: bool,
-        game_config: Dict[str, Any] | None,
+        game_config: dict[str, Any] | None,
     ):
         captured["base_frame_offset"] = base_frame_offset
         captured["game_id"] = game_id
@@ -286,6 +290,8 @@ def should_use_configured_stitch_frame_time_for_base_offset(monkeypatch, tmp_pat
     )
 
     args = types.SimpleNamespace(
+        output_label=None,
+        label=None,
         profiler=None,
         max_blend_levels=None,
         skip_final_video_save=False,
@@ -333,6 +339,8 @@ def should_apply_conservative_stitch_buffering_defaults_when_not_explicit():
         }
     }
     args = types.SimpleNamespace(
+        output_label=None,
+        label=None,
         explicit_arg_names=set(),
         config_overrides=[],
         game_id=None,
@@ -358,6 +366,8 @@ def should_preserve_explicit_stitch_buffering_settings():
         }
     }
     args = types.SimpleNamespace(
+        output_label=None,
+        label=None,
         explicit_arg_names={"aspen_thread_queue_size"},
         config_overrides=["aspen.pipeline.max_concurrent=3"],
         game_id=None,
@@ -383,6 +393,8 @@ def should_preserve_configured_stitch_buffering_settings():
         }
     }
     args = types.SimpleNamespace(
+        output_label=None,
+        label=None,
         explicit_arg_names=set(),
         config_overrides=[],
         game_id=None,
@@ -432,6 +444,8 @@ def should_apply_lowmem_stitch_runtime_overrides_without_marking_args_explicit()
         },
     }
     args = types.SimpleNamespace(
+        output_label=None,
+        label=None,
         explicit_arg_names=set(),
         config_overrides=[],
         fp16_stitch=False,
@@ -498,6 +512,8 @@ def should_respect_config_override_opt_outs_for_lowmem_stitch_overrides():
         },
     }
     args = types.SimpleNamespace(
+        output_label=None,
+        label=None,
         explicit_arg_names=set(),
         config_overrides=[
             "stitching.dtype=float32",
@@ -556,6 +572,8 @@ def should_respect_plugin_config_override_opt_outs_for_lowmem_stitch_overrides()
         },
     }
     args = types.SimpleNamespace(
+        output_label=None,
+        label=None,
         explicit_arg_names=set(),
         config_overrides=[
             "aspen.plugins.stitching.params.dtype=float32",
@@ -610,6 +628,8 @@ def should_ignore_global_plugin_config_overrides_when_applying_lowmem_stitch_ove
         },
     }
     args = types.SimpleNamespace(
+        output_label=None,
+        label=None,
         explicit_arg_names=set(),
         config_overrides=[
             "aspen.plugins.stitching.params.dtype=GLOBAL.stitching.dtype",
@@ -724,6 +744,8 @@ def should_respect_game_or_private_config_opt_outs_for_lowmem_stitch_overrides(m
     )
 
     args = types.SimpleNamespace(
+        output_label=None,
+        label=None,
         explicit_arg_names=set(),
         config_overrides=[],
         fp16_stitch=False,
@@ -819,6 +841,8 @@ def should_ignore_global_plugin_wiring_in_game_or_private_config_when_applying_l
     )
 
     args = types.SimpleNamespace(
+        output_label=None,
+        label=None,
         explicit_arg_names=set(),
         config_overrides=[],
         fp16_stitch=False,

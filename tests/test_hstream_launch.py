@@ -1209,3 +1209,15 @@ def should_resolve_canonical_preferences_after_initial_config_overlays(game, tmp
     assert "--start-time=42.0" in plan.arguments
     assert args.render_realtime is True
     assert plan.config["rink"]["camera"]["color"]["exposure_ev"] == 0.3
+
+
+def should_translate_output_label_and_explicit_clear(game):
+    from hmlib.utils.output_label import resolve_label
+
+    args = ["--game-id", game.name, "--enable-sinks=FAKE"]
+    labeled = make_plan(parser().parse_args(args + ["--output-label", "camera trial-2"]))
+    assert labeled.config["output"]["label"] == "camera_trial_2"
+    assert labeled.explicit_arguments[-2:] == ["--output-label", "camera_trial_2"]
+    cleared = make_plan(parser().parse_args(args + ["--label", ""]))
+    assert cleared.config["output"]["label"] == ""
+    assert resolve_label({"output": {"label": "saved"}}, "", None) == ""
