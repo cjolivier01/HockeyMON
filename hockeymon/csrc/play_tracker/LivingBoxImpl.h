@@ -144,6 +144,11 @@ class LivingBox : public ILivingBox,
     ResizingBox::set_shrink_thresholds(width_ratio, height_ratio);
   }
 
+  void set_destination_scale(
+      FloatValue scale_width, FloatValue scale_height) override {
+    destination_scale_ = WHDims{.width = scale_width, .height = scale_height};
+  }
+
  protected:
   BBox next_position();
 
@@ -152,6 +157,10 @@ class LivingBox : public ILivingBox,
  private:
   const std::string label_;
   const LivingBoxConfig config_;
+  // Live copy of the config's destination scale. config_ is const because
+  // everything else in it is fixed for the box's lifetime; this one is tunable
+  // at runtime, as the resizing thresholds are on ResizingBox.
+  WHDims destination_scale_;
   // Copnstraints when "clamping to arena box" that we can calculate once
   // beforehand
   FloatValue max_eff_width_{0}, max_eff_height_{0};

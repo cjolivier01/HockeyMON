@@ -139,6 +139,12 @@ struct ILivingBox : virtual public IBasicLivingBox {
 
   virtual void set_resizing_shrink_thresholds(
       FloatValue width_ratio, FloatValue height_ratio) = 0;
+
+  // How much larger than the box it follows this box aims to be. Applied to
+  // each new destination, so a change takes effect as the box travels to its
+  // next destination rather than resizing it where it stands.
+  virtual void set_destination_scale(
+      FloatValue scale_width, FloatValue scale_height) = 0;
 };
 
 /* clang-format off */

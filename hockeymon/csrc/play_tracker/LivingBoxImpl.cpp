@@ -28,7 +28,10 @@ LivingBox::LivingBox(
       ResizingBox(config),
       TranslatingBox(config),
       label_(label),
-      config_(config) {
+      config_(config),
+      destination_scale_(WHDims{
+          .width = config.scale_dest_width,
+          .height = config.scale_dest_height}) {
   // Sanity check
   if (config.arena_box.has_value()) {
     const BBox& arena_box = *config.arena_box;
@@ -44,10 +47,7 @@ LivingBox::LivingBox(
 }
 
 WHDims LivingBox::get_size_scale() const {
-  return WHDims{
-      .width = config_.scale_dest_width,
-      .height = config_.scale_dest_height,
-  };
+  return destination_scale_;
 }
 
 std::optional<BBox> LivingBox::get_arena_box() const {
