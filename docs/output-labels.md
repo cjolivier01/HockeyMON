@@ -4,7 +4,7 @@
 numeric index. `--label` is an alias. The desktop and browser expose **Output
 label** in Output Routing. Saving a preset retains it; clearing the field
 explicitly overrides an inherited label. The canonical configuration key is
-`output.label`, whose empty default lives in `configs/baseline.yaml`.
+`output.label`, whose empty default lives in `hmlib/config/baseline.yaml`.
 
 A run can publish these files together:
 
@@ -32,7 +32,7 @@ telemetry and companions. Explicit numbered output filenames retain their index.
 Unlabeled existing exports remain readable by Highlights, Camera Experiments and
 other archive consumers.
 
-`scripts/find_obsolete_mp4s.py` compares generations across labels. Its dry run,
+HStream’s `scripts/find_obsolete_mp4s.py` compares generations across labels. Its dry run,
 confirmed cleanup, origin-sidecar pairing and Plex selection use the numeric
 index. A label does not protect an older output from cleanup. Original camera
 files are outside its export-name patterns. `~/Videos/find_obsolete_mp4s.py` may

@@ -5,7 +5,7 @@ The standard Aspen camera export writes `camera_policy.csv` alongside
 headerless row contains `Frame,PolicyJSON`. The JSON uses schema
 `hm-camera-policy-v1` and records the startup policy or a subsequent change.
 Output labels, custom camera filenames, and publication generation suffixes
-are shared with each companion: `trial_camera-3.csv` pairs with
+are shared with each companion: `camera--trial-3.csv` pairs with
 `camera_policy--trial-3.csv`.
 
 The tracker freezes each event after live controls are applied and before that
