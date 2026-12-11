@@ -89,7 +89,8 @@ void PlayDetector::set_detection(
     float group_ratio_threshold,
     float group_velocity_speed_ratio,
     float scale_speed_constraints,
-    size_t nonstop_delay_count) {
+    size_t nonstop_delay_count,
+    float breakaway_edge_bias) {
   // Same bounds as the snapshot validator, so a tuned tracker always restores.
   if (!std::isfinite(min_considered_group_velocity) ||
       min_considered_group_velocity <= 0 ||
@@ -99,7 +100,9 @@ void PlayDetector::set_detection(
       group_velocity_speed_ratio < 0 ||
       !std::isfinite(scale_speed_constraints) || scale_speed_constraints < 0 ||
       nonstop_delay_count >=
-          static_cast<size_t>(std::numeric_limits<IntValue>::max())) {
+          static_cast<size_t>(std::numeric_limits<IntValue>::max()) ||
+      !std::isfinite(breakaway_edge_bias) || breakaway_edge_bias < 0.0f ||
+      breakaway_edge_bias > 1.0f) {
     throw std::invalid_argument("invalid breakaway detection tuning");
   }
   config_.min_considered_group_velocity = min_considered_group_velocity;
@@ -107,6 +110,7 @@ void PlayDetector::set_detection(
   config_.group_velocity_speed_ratio = group_velocity_speed_ratio;
   config_.scale_speed_constraints = scale_speed_constraints;
   config_.nonstop_delay_count = nonstop_delay_count;
+  config_.breakaway_edge_bias = breakaway_edge_bias;
 }
 
 void PlayDetector::reset() {
@@ -238,10 +242,11 @@ std::optional<std::tuple<BBox, Point>> PlayDetector::detect_breakaway(
       : group_info->rightmost_center;
   assert(edge_center.has_value());
   if (average_boxes) {
-    Point cb_center = current_target_bbox.center();
+    const Point cb_center = current_target_bbox.center();
+    const double bias = config_.breakaway_edge_bias;
     Point avg_center{
-        .x = float((double(cb_center.x) + edge_center->x) / 2.0f),
-        .y = float((double(cb_center.y) + edge_center->y) / 2.0f),
+        .x = float(cb_center.x + (double(edge_center->x) - cb_center.x) * bias),
+        .y = float(cb_center.y + (double(edge_center->y) - cb_center.y) * bias),
     };
     new_dest_bbox = current_target_bbox.at_center(avg_center);
   } else {

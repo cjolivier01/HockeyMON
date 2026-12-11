@@ -115,13 +115,15 @@ class PlayTracker : public IBreakawayAdjuster {
       float group_ratio_threshold,
       float group_velocity_speed_ratio,
       float scale_speed_constraints,
-      size_t nonstop_delay_count) {
+      size_t nonstop_delay_count,
+      float breakaway_edge_bias) {
     play_detector_.set_detection(
         min_considered_group_velocity,
         group_ratio_threshold,
         group_velocity_speed_ratio,
         scale_speed_constraints,
-        nonstop_delay_count);
+        nonstop_delay_count,
+        breakaway_edge_bias);
     config_.play_detector = play_detector_.config();
   }
 

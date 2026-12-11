@@ -93,7 +93,8 @@ bool same_detection(const PlayDetectorConfig& a, const PlayDetectorConfig& b) {
       a.group_ratio_threshold == b.group_ratio_threshold &&
       a.group_velocity_speed_ratio == b.group_velocity_speed_ratio &&
       a.scale_speed_constraints == b.scale_speed_constraints &&
-      a.nonstop_delay_count == b.nonstop_delay_count;
+      a.nonstop_delay_count == b.nonstop_delay_count &&
+      a.breakaway_edge_bias == b.breakaway_edge_bias;
 }
 
 void vote_is_reported() {
@@ -169,7 +170,7 @@ void threshold_changes_take_effect_at_once() {
       "fires at the configured velocity");
 
   // Raise the velocity above the skaters' speed: nobody counts any more.
-  tracker.set_breakaway_detection(8.0f, 0.5f, 0.3f, 2.0f, 2);
+  tracker.set_breakaway_detection(8.0f, 0.5f, 0.3f, 2.0f, 2, 0.5f);
   results = advance(tracker, frame++, 5.0f);
   expect(
       !results.play_detection->breakaway_target_bbox.has_value() &&
@@ -180,18 +181,58 @@ void threshold_changes_take_effect_at_once() {
       "track histories survive the change");
 
   // Back down, but require more of the group than is moving.
-  tracker.set_breakaway_detection(3.0f, 0.8f, 0.3f, 2.0f, 2);
+  tracker.set_breakaway_detection(3.0f, 0.8f, 0.3f, 2.0f, 2, 0.5f);
   results = advance(tracker, frame++, 5.0f);
   expect(
       !results.play_detection->breakaway_target_bbox.has_value() &&
           results.play_detection->moving_right == 4,
       "ratio threshold applies on the next frame");
 
-  tracker.set_breakaway_detection(3.0f, 0.6f, 0.3f, 2.0f, 2);
+  tracker.set_breakaway_detection(3.0f, 0.6f, 0.3f, 2.0f, 2, 0.5f);
   results = advance(tracker, frame++, 5.0f);
   expect(
       results.play_detection->breakaway_target_bbox.has_value(),
       "fires again once the ratio allows it");
+}
+
+// The bias places the breakaway target between the cluster's own centre and
+// the leading skater, and a live change applies on the very next frame.
+void edge_bias_places_the_target() {
+  PlayTracker tracker(BBox(0, 0, 4000, 1000), config());
+  size_t frame = 0;
+  PlayTrackerResults results;
+  // Skate long and fast enough that the four movers are clearly ahead of the
+  // two who stand still, so the cluster's centre and the leading skater are
+  // not the same point.
+  for (; frame < 30; ++frame) {
+    results = advance(tracker, frame, 20.0f);
+  }
+  expect(
+      results.play_detection->breakaway_target_bbox.has_value(),
+      "a breakaway is running before the bias is changed");
+
+  // The skaters keep moving, so both ends are read from the same frame that
+  // produced the target rather than carried between frames.
+  for (const float bias : {0.0f, 0.25f, 0.5f, 0.75f, 1.0f}) {
+    tracker.set_breakaway_detection(3.0f, 0.5f, 0.3f, 2.0f, 2, bias);
+    results = advance(tracker, frame++, 20.0f);
+    expect(
+        results.play_detection->breakaway_target_bbox.has_value() &&
+            results.play_detection->breakaway_edge_center.has_value(),
+        "the bias does not change whether a breakaway is declared");
+    const float cluster = results.final_cluster_box.center().x;
+    const float edge = results.play_detection->breakaway_edge_center->x;
+    const float placed =
+        results.play_detection->breakaway_target_bbox->center().x;
+    expect(edge > cluster, "the leading skater is ahead of the cluster");
+    expect(
+        std::abs(placed - (cluster + (edge - cluster) * bias)) < 1e-2f,
+        "the target sits at the configured fraction of the way to the edge");
+    expect(
+        results.play_detection->breakaway_target_bbox->width() ==
+            results.final_cluster_box.width(),
+        "the bias moves the target without resizing it");
+  }
 }
 
 void snapshot_carries_live_tuning() {
@@ -202,7 +243,7 @@ void snapshot_carries_live_tuning() {
   }
   // Four of six still count, but that is no longer enough of the group. The
   // configuration this tracker started with would declare a breakaway.
-  tracker.set_breakaway_detection(4.0f, 0.75f, 0.1f, 4.0f, 7);
+  tracker.set_breakaway_detection(4.0f, 0.75f, 0.1f, 4.0f, 7, 0.5f);
   const PlayTrackerSnapshot snapshot = tracker.snapshot();
   const auto& saved = snapshot.config.play_detector;
   expect(
@@ -210,7 +251,8 @@ void snapshot_carries_live_tuning() {
           saved.group_ratio_threshold == 0.75f &&
           saved.group_velocity_speed_ratio == 0.1f &&
           saved.scale_speed_constraints == 4.0f &&
-          saved.nonstop_delay_count == 7,
+          saved.nonstop_delay_count == 7 &&
+          saved.breakaway_edge_bias == 0.5f,
       "snapshot records the live values");
   auto restored = PlayTracker::from_snapshot(
       deserialize_snapshot(serialize_snapshot(snapshot)));
@@ -218,7 +260,7 @@ void snapshot_carries_live_tuning() {
       same_detection(
           restored->breakaway_detection(), tracker.breakaway_detection()) &&
           restored->breakaway_detection().nonstop_delay_count == 7,
-      "a restored tracker has all five live values");
+      "a restored tracker has every live value");
   const auto a = advance(tracker, frame, 5.0f);
   const auto b = advance(*restored, frame, 5.0f);
   expect(
@@ -244,7 +286,7 @@ void restored_tracker_chases_with_the_live_values() {
     advance(tracker, frame, 5.0f);
     advance(untuned, frame, 5.0f);
   }
-  tracker.set_breakaway_detection(3.0f, 0.5f, 0.9f, 4.0f, 7);
+  tracker.set_breakaway_detection(3.0f, 0.5f, 0.9f, 4.0f, 7, 0.5f);
   auto restored = PlayTracker::from_snapshot(
       deserialize_snapshot(serialize_snapshot(tracker.snapshot())));
   bool chased = false, differs_from_untuned = false;
@@ -306,19 +348,25 @@ void rejects_values_a_snapshot_would_reject() {
   const size_t too_long =
       static_cast<size_t>(std::numeric_limits<hm::IntValue>::max());
   const std::vector<std::function<void()>> rejected = {
-      [&] { tracker.set_breakaway_detection(0.0f, 0.6f, 0.4f, 3.0f, 5); },
-      [&] { tracker.set_breakaway_detection(-1.0f, 0.6f, 0.4f, 3.0f, 5); },
-      [&] { tracker.set_breakaway_detection(nan, 0.6f, 0.4f, 3.0f, 5); },
-      [&] { tracker.set_breakaway_detection(infinity, 0.6f, 0.4f, 3.0f, 5); },
-      [&] { tracker.set_breakaway_detection(4.0f, 0.4f, 0.4f, 3.0f, 5); },
-      [&] { tracker.set_breakaway_detection(4.0f, 1.1f, 0.4f, 3.0f, 5); },
-      [&] { tracker.set_breakaway_detection(4.0f, nan, 0.4f, 3.0f, 5); },
-      [&] { tracker.set_breakaway_detection(4.0f, 0.6f, -0.1f, 3.0f, 5); },
-      [&] { tracker.set_breakaway_detection(4.0f, 0.6f, infinity, 3.0f, 5); },
-      [&] { tracker.set_breakaway_detection(4.0f, 0.6f, 0.4f, -1.0f, 5); },
-      [&] { tracker.set_breakaway_detection(4.0f, 0.6f, 0.4f, nan, 5); },
+      [&] { tracker.set_breakaway_detection(0.0f, 0.6f, 0.4f, 3.0f, 5, 0.5f); },
+      [&] { tracker.set_breakaway_detection(-1.0f, 0.6f, 0.4f, 3.0f, 5, 0.5f); },
+      [&] { tracker.set_breakaway_detection(nan, 0.6f, 0.4f, 3.0f, 5, 0.5f); },
+      [&] { tracker.set_breakaway_detection(infinity, 0.6f, 0.4f, 3.0f, 5, 0.5f); },
+      [&] { tracker.set_breakaway_detection(4.0f, 0.4f, 0.4f, 3.0f, 5, 0.5f); },
+      [&] { tracker.set_breakaway_detection(4.0f, 1.1f, 0.4f, 3.0f, 5, 0.5f); },
+      [&] { tracker.set_breakaway_detection(4.0f, nan, 0.4f, 3.0f, 5, 0.5f); },
+      [&] { tracker.set_breakaway_detection(4.0f, 0.6f, -0.1f, 3.0f, 5, 0.5f); },
+      [&] { tracker.set_breakaway_detection(4.0f, 0.6f, infinity, 3.0f, 5, 0.5f); },
+      [&] { tracker.set_breakaway_detection(4.0f, 0.6f, 0.4f, -1.0f, 5, 0.5f); },
+      [&] { tracker.set_breakaway_detection(4.0f, 0.6f, 0.4f, nan, 5, 0.5f); },
+      [&] { tracker.set_breakaway_detection(4.0f, 0.6f, 0.4f, 3.0f, 5, -0.1f); },
+      [&] { tracker.set_breakaway_detection(4.0f, 0.6f, 0.4f, 3.0f, 5, 1.1f); },
+      [&] { tracker.set_breakaway_detection(4.0f, 0.6f, 0.4f, 3.0f, 5, nan); },
       [&] {
-        tracker.set_breakaway_detection(4.0f, 0.6f, 0.4f, 3.0f, too_long);
+        tracker.set_breakaway_detection(4.0f, 0.6f, 0.4f, 3.0f, 5, infinity);
+      },
+      [&] {
+        tracker.set_breakaway_detection(4.0f, 0.6f, 0.4f, 3.0f, too_long, 0.5f);
       },
   };
   for (const auto& call : rejected) {
@@ -333,13 +381,14 @@ void rejects_values_a_snapshot_would_reject() {
         "a rejected call leaves the stored configuration unchanged");
   }
   // The longest delay the validator accepts is accepted here.
-  tracker.set_breakaway_detection(3.0f, 0.5f, 0.3f, 2.0f, too_long - 1);
+  tracker.set_breakaway_detection(3.0f, 0.5f, 0.3f, 2.0f, too_long - 1, 0.5f);
   tracker.set_breakaway_detection(
       before.min_considered_group_velocity,
       before.group_ratio_threshold,
       before.group_velocity_speed_ratio,
       before.scale_speed_constraints,
-      before.nonstop_delay_count);
+      before.nonstop_delay_count,
+      before.breakaway_edge_bias);
   const auto results = advance(tracker, frame, 5.0f);
   expect(
       results.play_detection->moving_right == 4 &&
@@ -356,6 +405,7 @@ int main() {
     leftward_motion_is_counted_on_its_own_side();
     a_skater_exactly_at_the_speed_counts();
     threshold_changes_take_effect_at_once();
+    edge_bias_places_the_target();
     snapshot_carries_live_tuning();
     restored_tracker_chases_with_the_live_values();
     too_few_tracks_never_fire();

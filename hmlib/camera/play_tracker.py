@@ -184,6 +184,7 @@ class BreakawayDetection:
         breakaway_detection = get_nested_value(config, "rink.camera.breakaway_detection", None)
         self.min_considered_group_velocity = breakaway_detection["min_considered_group_velocity"]
         self.group_ratio_threshold = breakaway_detection["group_ratio_threshold"]
+        self.edge_bias = breakaway_detection["edge_bias"]
         self.group_velocity_speed_ratio = breakaway_detection["group_velocity_speed_ratio"]
         self.scale_speed_constraints = breakaway_detection["scale_speed_constraints"]
         self.nonstop_delay_count = breakaway_detection["nonstop_delay_count"]
@@ -683,6 +684,7 @@ class PlayTracker(torch.nn.Module):
                 pt_config.play_detector.group_ratio_threshold = breakaway_detection[
                     "group_ratio_threshold"
                 ]
+                pt_config.play_detector.breakaway_edge_bias = breakaway_detection["edge_bias"]
                 pt_config.play_detector.group_velocity_speed_ratio = breakaway_detection[
                     "group_velocity_speed_ratio"
                 ]

@@ -170,6 +170,7 @@ void fields(Archive& archive, PlayDetectorConfig& value) {
   archive.field(
       "overshoot_scale_speed_ratio", value.overshoot_scale_speed_ratio);
   archive.field("overshoot_stop_delay_count", value.overshoot_stop_delay_count);
+  archive.optional_tail_field("breakaway_edge_bias", value.breakaway_edge_bias);
 }
 
 template <typename Archive>
@@ -307,6 +308,10 @@ class Validator : private ValueBudget {
     field(name, value);
   }
   template <typename T>
+  void optional_tail_field(const char* name, T& value) {
+    field(name, value);
+  }
+  template <typename T>
   void field(const char*, T& value) {
     check(value);
   }
@@ -359,6 +364,10 @@ class Writer {
  public:
   template <typename T>
   void optional_field(const char* name, T& value) {
+    field(name, value);
+  }
+  template <typename T>
+  void optional_tail_field(const char* name, T& value) {
     field(name, value);
   }
   Writer() {
@@ -436,10 +445,26 @@ class Reader : private ValueBudget {
     else
       omitted_units_ = true;
   }
+  // Fields added after schema 2. Tracked apart from the schema 1 motion
+  // units so each omission is reported as the thing that is actually missing.
+  template <typename T>
+  void optional_tail_field(const char* name, T& value) {
+    const auto position = in_.tellg();
+    const auto token = next();
+    in_.seekg(position);
+    if (token == name)
+      field(name, value);
+    else
+      omitted_tail_ = true;
+  }
   bool omitted_units() const {
     return omitted_units_;
   }
+  bool omitted_tail() const {
+    return omitted_tail_;
+  }
   bool omitted_units_{false};
+  bool omitted_tail_{false};
   explicit Reader(const std::string& contents) : in_(contents) {
     in_.imbue(std::locale::classic());
   }
@@ -778,10 +803,10 @@ std::unique_ptr<PlayTracker> PlayTracker::from_snapshot(
 void validate_snapshot(const PlayTrackerSnapshot& snapshot) {
   require(
       snapshot.schema_version == kPlayTrackerSnapshotSchema ||
-          snapshot.schema_version == 1,
+          snapshot.schema_version == 2 || snapshot.schema_version == 1,
       "unsupported schema version");
   require(
-      (snapshot.schema_version == kPlayTrackerSnapshotSchema &&
+      (snapshot.schema_version >= 2 &&
        snapshot.implementation == kPlayTrackerSnapshotImplementation) ||
           (snapshot.schema_version == 1 &&
            snapshot.implementation ==
@@ -830,7 +855,9 @@ void validate_snapshot(const PlayTrackerSnapshot& snapshot) {
           detector.scale_speed_constraints >= 0 &&
           detector.overshoot_scale_speed_ratio >= 0 &&
           detector.nonstop_delay_count <
-              static_cast<uint64_t>(std::numeric_limits<IntValue>::max()),
+              static_cast<uint64_t>(std::numeric_limits<IntValue>::max()) &&
+          detector.breakaway_edge_bias >= 0.0f &&
+          detector.breakaway_edge_bias <= 1.0f,
       "invalid detector policy thresholds or delay");
   require(
       snapshot.detector.overshoot_stop_delay_override.value_or(0) >= 0 &&
@@ -891,6 +918,9 @@ PlayTrackerSnapshot deserialize_snapshot(const std::string& contents) {
   require(
       snapshot.schema_version == 1 || !reader.omitted_units(),
       "missing camera motion units");
+  require(
+      snapshot.schema_version < 3 || !reader.omitted_tail(),
+      "missing breakaway edge bias");
   validate_snapshot(snapshot);
   return snapshot;
 }
