@@ -13,7 +13,7 @@ namespace play_tracker {
 
 // Increment when the camera-policy implementation or state interpretation
 // changes incompatibly. Persistence is explicit fields, never object bytes.
-inline constexpr uint32_t kPlayTrackerSnapshotSchema = 2;
+inline constexpr uint32_t kPlayTrackerSnapshotSchema = 3;
 inline constexpr const char* kPlayTrackerSnapshotImplementation =
     "hockeymon-play-tracker-2026-12-rink-units-v2";
 

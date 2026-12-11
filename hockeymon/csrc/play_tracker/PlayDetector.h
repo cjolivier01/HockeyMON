@@ -68,6 +68,10 @@ struct PlayDetectorConfig {
   // If >0, instead of multiplicative speed scaling on overshoot,
   // initiate a stop-delay on X to brake over N frames while ignoring inputs.
   int overshoot_stop_delay_count{0};
+  // Where between the cluster's centre and the extreme qualifying player the
+  // breakaway target is placed: 0 leaves it on the cluster, 1 puts it on that
+  // player. The struct default of 0.5 is the midpoint this always used.
+  float breakaway_edge_bias{0.5};
 };
 
 // One considered track's contribution to the breakaway vote.
@@ -113,7 +117,8 @@ class PlayDetector {
       float group_ratio_threshold,
       float group_velocity_speed_ratio,
       float scale_speed_constraints,
-      size_t nonstop_delay_count);
+      size_t nonstop_delay_count,
+      float breakaway_edge_bias);
   const PlayDetectorConfig& config() const {
     return config_;
   }

@@ -1968,7 +1968,9 @@ void init_play_tracker(::pybind11::module_& m) {
           &PlayDetectorConfig::overshoot_scale_speed_ratio)
       .def_readwrite(
           "overshoot_stop_delay_count",
-          &PlayDetectorConfig::overshoot_stop_delay_count);
+          &PlayDetectorConfig::overshoot_stop_delay_count)
+      .def_readwrite(
+          "breakaway_edge_bias", &PlayDetectorConfig::breakaway_edge_bias);
 
   py::class_<PlayTrackerConfig>(m, "PlayTrackerConfig")
       .def(py::init<>())

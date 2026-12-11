@@ -1165,6 +1165,22 @@ rink:
       # What ratio of tracked players must be all reacting
       # to a breakaway?
       group_ratio_threshold: 0.5
+      # Where the breakaway target sits between the cluster's centre and the
+      # leading qualifying player: 0 leaves it on the cluster, 1 puts it on
+      # that player. 0.5 was the fixed midpoint before this was configurable.
+      #
+      # At 0.7 the leading skater of a rush is in frame on 90.8% of rush
+      # frames instead of 87.6%, costing 1.0 point of stillness (60.1% to
+      # 59.1%) with pan reversals and mean zoom unchanged. The gain flattens
+      # after that: 1.0 buys a further 1.1 points for twice the stillness, so
+      # this is the knee and not the maximum. Measured by replaying one
+      # game's recorded tracks through the engine.
+      #
+      # It does not help when the play is spread wider than the frame can
+      # show. The camera is already at its widest there, and moving the
+      # target's centre only trades which end is lost. Dimensionless, so
+      # MotionScale does not convert it.
+      edge_bias: 0.7
       # What ratio of the group speed should we try to
       # apply within a single frame's speed adjustment?
       group_velocity_speed_ratio: 0.3
