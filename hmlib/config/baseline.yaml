@@ -229,6 +229,11 @@ playback:
 telemetry:
   # Program capture disables seeking for the run.
   enabled: true
+  # Replace detector/tracker elements with validated historical metadata.
+  reuse:
+    mode: "off"
+    database: ""
+    run_id: ""
 
 hstream_ui:
   # Open native review dialogs automatically when their workflow needs input.
