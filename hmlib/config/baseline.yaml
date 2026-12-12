@@ -229,6 +229,11 @@ playback:
 telemetry:
   # Program capture disables seeking for the run.
   enabled: true
+  # Replace detector/tracker elements with validated historical metadata.
+  reuse:
+    mode: "off"
+    database: ""
+    run_id: ""
 
 hstream_ui:
   # Open native review dialogs automatically when their workflow needs input.
@@ -1170,11 +1175,23 @@ rink:
       # that player. 0.5 was the fixed midpoint before this was configurable.
       #
       # At 0.7 the leading skater of a rush is in frame on 90.8% of rush
-      # frames instead of 87.6%, costing 1.0 point of stillness (60.1% to
-      # 59.1%) with pan reversals and mean zoom unchanged. The gain flattens
-      # after that: 1.0 buys a further 1.1 points for twice the stillness, so
-      # this is the knee and not the maximum. Measured by replaying one
-      # game's recorded tracks through the engine.
+      # frames instead of 87.6%. Read that as reach rather than benefit: the
+      # measure keys on the same extreme mover the setting aims at, so it
+      # says the knob moves the camera, not that the camera is better aimed.
+      # Whether that skater has the puck is not in the telemetry.
+      #
+      # The costs are measured independently of that definition. Over the
+      # same sweep stillness falls 60.1% to 59.1%, frames clipping the play
+      # group rise 23.0% to 25.1%, and continuous pan motion rises 5.6%,
+      # while direction changes hold at 7 a minute and mean width moves 4 px
+      # in 4575. Going on to 1.0 buys 1.1 more points of reach for 1.5
+      # points of stillness against the first leg's 1.0.
+      #
+      # 0.6 is the cheapest part of the curve, taking 1.8 of the 4.3
+      # available points for 0.4 of stillness where 0.7 takes 3.2 for 1.0,
+      # so choosing between them is a judgement and not a derivation. One
+      # game's recorded tracks, replayed through the engine: the paired
+      # comparison is sound and says nothing about other rinks.
       #
       # It does not help when the play is spread wider than the frame can
       # show. The camera is already at its widest there, and moving the
