@@ -79,7 +79,7 @@ def should_map_a_confident_mask_to_original_panorama_and_reject_background():
 def should_reject_corrupt_cached_models(monkeypatch, tmp_path):
     monkeypatch.delenv("HM_SCOREBOARD_TORCH_MODEL", raising=False)
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    path = tmp_path / ".cache/hstream/models" / proposal.MODEL_NAME
+    path = tmp_path / ".hstream/models" / proposal.MODEL_NAME
     path.parent.mkdir(parents=True)
     path.write_bytes(b"not a trusted model")
     with pytest.raises(ValueError, match="checksum mismatch"):

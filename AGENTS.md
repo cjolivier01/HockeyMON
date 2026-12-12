@@ -120,6 +120,11 @@
 - Versioned recordings/publications start at `-1`; video and telemetry companions share one positive version. Telemetry uses `<game-id>_telemetry-N.db`, with legacy unnumbered names retained for reading. `hmlib/utils/output_publication.py` owns publication and `hmlib/telemetry/recorder.py` owns working database allocation. See `docs/output-publication.md` and `docs/telemetry-databases.md`.
 
 ## AspenNet Architecture
+
+- Native model reuse in `hmlib/models/player_analytics.py` and rink assistance
+  resolves `~/.hstream/models` and `~/.hstream/player-models`, matching HStream's
+  shared-home storage. HockeyMON's own explicit cache directories remain separate.
+  Keep `hmlib/config/baseline.yaml` byte-identical to HStream's baseline.
 - Graph runner built from the YAML `aspen.plugins` mapping (`class`, `depends`, `params`, optional `enabled`); `AspenNet.__init__` raises without it, so a config spelling the node mapping `aspen.trunks` cannot run. "Trunk" remains the name for a node throughout the code and this document. Missing deps or cycles raise; disabled trunks become no-op stubs to preserve graph shape; graph is exported to `aspennet.dot` on init.
 - `AspenNet._instantiate` calls `cls(**params)`, so a parameter a graph omits takes the plugin constructor's own literal, silently. When that literal disagrees with `baseline.yaml` the graph runs something other than the shipped default: reference the baseline with `GLOBAL.<path>` in every graph declaring the plugin rather than relying on the constructor. `tests/test_aspen_graph_baseline_params.py` guards the parameters listed in its `_BASELINE_BACKED` table; add an entry when a parameter starts taking its shipped value from the baseline.
 - Execution modes set under `aspen.pipeline`/`threaded_trunks`: sequential topological order by default, or threaded pipeline with one worker per trunk connected by bounded `Queue(queue_size)`; optional per-trunk CUDA streams (`cuda_streams`) wrap each trunk and synchronize before handoff; grad/no-grad follows the `training` flag.

@@ -21,7 +21,7 @@ the model. To open just the editor on an existing `s.png`, run
 This preserves a saved polygon as the initial draft instead of redetecting it.
 
 The portable TorchScript model downloads on demand into
-`~/.cache/hstream/models/scoreboard-mask2former-r50-2cd82b9e3f1d87d1.pt`, with
+`~/.hstream/models/scoreboard-mask2former-r50-2cd82b9e3f1d87d1.pt`, with
 SHA-256 verification and atomic publication. An explicit local export can be
 selected with `HM_SCOREBOARD_TORCH_MODEL`. The asset comes from the same
 checkpoint as HStream's native ONNX model; runtime does not need MMDetection.

@@ -195,8 +195,8 @@ runtime:
     va_import: kept
     model_cache:
       enable: true
-      # {user_cache} follows XDG_CACHE_HOME, otherwise HOME/.cache.
-      directory: "{user_cache}/hstream/migraphx"
+      # Persistent HStream storage follows the user's home across compute hosts.
+      directory: "{user_home}/.hstream/migraphx"
       maximum_entry_bytes: 2147483648
     audio:
       maximum_packet_bytes: 1048576
