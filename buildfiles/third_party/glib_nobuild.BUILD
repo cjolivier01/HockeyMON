@@ -14,6 +14,12 @@ See the License for the specific language governing permissions and
 limitations under the License.
 """
 
+load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_import", "cc_library")
+
+# The headers of an installed library are system headers: -isystem, as before
+# Bazel 9 made a target's `includes` plain -I.
+package(features = ["system_include_paths"])
+
 config_setting(
     name = "aarch64-linux-gnu",
     define_values = {"multiarch": "aarch64-linux-gnu"},
@@ -42,7 +48,7 @@ cc_library(
     name = "glib",
     hdrs = glob([
         "include/glib-2.0/**/*.h",
-    ]),
+    ], allow_empty = True),
     copts = [
         "-Iinclude/glib-2.0",
     ],

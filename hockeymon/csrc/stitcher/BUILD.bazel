@@ -1,5 +1,5 @@
 load("@rules_cc//cc:defs.bzl", "cc_library", "cc_test")
-load("@pybind11_bazel//:build_defs.bzl", "pybind_extension")
+load("//bazel:pybind.bzl", "pybind_extension")
 
 cc_library(
     name = "homography_maps",

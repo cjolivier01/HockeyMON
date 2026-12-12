@@ -47,6 +47,8 @@ py_binary(
 
 py_wheel(
     name = "hockeymon_wheel",
+    # No `hockeymon_wheel.publish`: rules_python adds one by default.
+    twine_binary = None,
     distribution = "hockeymon",
     license = "GPL-3.0-or-later for original HockeyMON code. See hockeymon/COPYING.txt for scope.",
     version = "0.1.0",
@@ -86,7 +88,7 @@ py_binary(
 # Local Doxygen documentation for hockeymon C++/CUDA & pybind layer
 genrule(
   name = "doxygen_docs",
-  srcs = ["Doxyfile"] + glob(["csrc/**/*.h", "csrc/**/*.hpp", "csrc/**/*.cpp", "src/**/*.h", "src/**/*.cpp", "*.py"]),
+  srcs = ["Doxyfile"] + glob(["csrc/**/*.h", "csrc/**/*.hpp", "csrc/**/*.cpp", "src/**/*.h", "src/**/*.cpp", "*.py"], allow_empty = True),
   cmd = "if command -v doxygen >/dev/null 2>&1; then doxygen $(location Doxyfile) && tar -czf $@ -C doxygen_out html xml; else echo 'doxygen missing' > $@; fi",
   outs = ["hockeymon_doxygen_docs.tar.gz"],
   visibility = ["//visibility:public"],

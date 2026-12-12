@@ -1,5 +1,4 @@
 load("@rules_python//python:defs.bzl", "py_library", "py_binary")
-load("//tools/packaging/docker:rules.bzl", "python_image")
 load("//tools/packaging/wheel:defs.bzl", "python_wheel")
 load("//tools/python/black:defs.bzl", "black_test")
 load("//tools/python/isort:defs.bzl", "isort_test")
@@ -59,8 +58,8 @@ def python_library(
     The names for resulting targets are auto-generated. To create multiple in the same BUILD file,
     you can provide the `name` argument, which will be used as a prefix for target names.
 
-    To build a docker image, either pass `image=True` or `image=kwargs`, where kwargs are passed
-    directly to `python_image`.
+    Docker images (`image_repository`) are no longer supported: they were built with rules_docker,
+    which has no MODULE.bazel and is not in the Bazel registry.
     """
     deps = deps or []
     test_deps = test_deps or []
@@ -71,9 +70,9 @@ def python_library(
         return "{}{}".format(prefix, subname)
 
     if srcs == None:
-        srcs = native.glob(["**/*.py", "**/*.pyi"])
+        srcs = native.glob(["**/*.py", "**/*.pyi"], allow_empty = True)
     if data == None:
-        data = native.glob(["py.typed"])
+        data = native.glob(["py.typed"], allow_empty = True)
 
     sources = _extract_sources(srcs)
 
@@ -112,18 +111,8 @@ def python_library(
         )
 
     if image_repository:
-        if not main and "__main__.py" not in sources.sources:
-            fail("Cannot specify 'image_repository' if the sources do not include a '__main__.py' entry point.")
-        python_image(
-            name=make_name("image"),
-            repository=image_repository,
-            srcs=sources.sources,
-            data=data,
-            deps=deps,
-            imports=imports,
-            main=main or "__main__.py",
-            visibility=kwargs.get("visibility"),
-        )
+        # Images were built with rules_docker, which has no MODULE.bazel and is not in the Bazel registry.
+        fail("'image_repository' is not supported: docker image packaging was removed with rules_docker.")
 
     if wheel:
         if not version:

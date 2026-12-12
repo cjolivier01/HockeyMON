@@ -54,10 +54,6 @@ def _format_aspect_impl(target, ctx):
         is_executable=True,
     )
 
-    tools, manifests = ctx.resolve_tools(
-        tools=[ctx.attr._black, ctx.attr._isort, ctx.attr._pyproject],
-    )
-
     ctx.actions.run(
         outputs=output_files,
         # inputs=source_files,
@@ -65,10 +61,12 @@ def _format_aspect_impl(target, ctx):
             direct=source_files, transitive=[dep.default_runfiles.files for dep in getattr(ctx.rule.attr, "deps", [])]
         ),
         executable=formatter,
-        tools=tools,
+        tools=[
+            ctx.attr._black[DefaultInfo].files_to_run,
+            ctx.attr._isort[DefaultInfo].files_to_run,
+        ] + ctx.files._pyproject,
         arguments=source_output_pairs,
         mnemonic="MirrorAndFormat",
-        input_manifests=manifests,
     )
 
     return [
@@ -86,12 +84,12 @@ format = aspect(
         "_black": attr.label(
             default=Label("//tools/python/black:black"),
             executable=True,
-            cfg="host",
+            cfg="exec",
         ),
         "_isort": attr.label(
             default=Label("//tools/python/isort:isort"),
             executable=True,
-            cfg="host",
+            cfg="exec",
         ),
         "_pyproject": attr.label(
             allow_single_file=True,

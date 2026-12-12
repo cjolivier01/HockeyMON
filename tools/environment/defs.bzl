@@ -1,14 +1,16 @@
 
 def _environment_impl(repository_ctx):
     variables = repository_ctx.attr.variables
-    host_env = repository_ctx.os.environ
 
     vars_file = ""
     missing_required = []
 
     for key, default in variables.items():
-        value = host_env.get(key, default)
-        if not value and key not in host_env:
+        # getenv also makes the repository depend on the variable, which the
+        # per-instance `environ` list did when this was a WORKSPACE macro.
+        host_value = repository_ctx.getenv(key)
+        value = default if host_value == None else host_value
+        if not value and host_value == None:
             missing_required.append(key)
             continue
         vars_file += "{key}={value}\n".format(key=key, value=repr(value))
@@ -26,12 +28,11 @@ filegroup(
 """)
 
 
-def environment(name, variables):
-    rule = repository_rule(
-        implementation=_environment_impl,
-        attrs={
-            "variables": attr.string_dict(default=variables),
-        },
-        environ=variables.keys(),
-    )
-    rule(name=name)
+# A repository of host environment variables, each with a default:
+# `environment(name = "secrets", variables = {"NAME": "default"})` in MODULE.bazel.
+environment = repository_rule(
+    implementation=_environment_impl,
+    attrs={
+        "variables": attr.string_dict(mandatory=True),
+    },
+)

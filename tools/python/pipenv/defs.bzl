@@ -1,5 +1,4 @@
-load("@rules_python//python:pip.bzl", "pip_parse")
-load("//tools/python/pipenv:repositories.bzl", "pipenv_install_internal_dependencies", "all_repositories")
+load("//tools/python/pipenv:repositories.bzl", "all_repositories")
 
 _REQUIREMENTS_LOCK = "requirements-lock.txt"
 
@@ -40,35 +39,10 @@ pipenv_lock = repository_rule(
     },
     doc="""Create a new repository containing a `requirements-lock.txt` generated from a Pipfile.lock.
 
-This is used internally by `pipenv_parse`, to bridge the gap between a Pipfile and `pip_parse`.
+The `pipenv` module extension (extensions.bzl) creates it, to bridge the gap between a Pipfile
+and rules_python's `pip.parse`.
 """
 )
-
-
-def pipenv_parse(
-    name,
-    pipfile="//:Pipfile",
-    pipfile_lock="//:Pipfile.lock",
-    **kwargs
-):
-    """Create repositories for 3rd-party Python libraries based on a Pipfile.lock.
-
-    Has exactly the same behaviour as `pip_parse` from `@rules_python`, but accepts a pipenv lockfile.
-    """
-    pipenv_install_internal_dependencies()  # Ensure pipenv is installed
-
-    lockfile_repo_name = "{}_lockfile".format(name)
-    pipenv_lock(
-        name=lockfile_repo_name,
-        pipfile=pipfile,
-        pipfile_lock=pipfile_lock,
-        **{key: value for key, value in kwargs.items() if key in ("python_interpreter", "python_interpreter_target")}
-    )
-    pip_parse(
-        name=name,
-        requirements_lock="@{}//:{}".format(lockfile_repo_name, _REQUIREMENTS_LOCK),
-        **kwargs,
-    )
 
 
 # The following helper functions are copied from:

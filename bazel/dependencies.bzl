@@ -45,8 +45,9 @@ def _resolve_python_bin(ctx, conda_root):
     if env_python:
         candidates.append(env_python)
 
-    candidates.append(conda_root + "/bin/python")
-    candidates.append(conda_root + "/bin/python3")
+    if conda_root:
+        candidates.append(conda_root + "/bin/python")
+        candidates.append(conda_root + "/bin/python3")
 
     python_on_path = ctx.which("python")
     if python_on_path != None:
@@ -303,9 +304,9 @@ conda_repository = repository_rule(
 
         Additionally, individual files listed in 'files' are symlinked directly.
 
-        Example usage in WORKSPACE:
+        Example usage in MODULE.bazel:
 
-        load("//:conda_repo.bzl", "conda_repository")
+        conda_repository = use_repo_rule("//bazel:dependencies.bzl", "conda_repository")
         conda_repository(
             name = "conda_lzma",
             package_dir = "include/lzma",
@@ -328,6 +329,45 @@ conda_repository = repository_rule(
         "torch_aware": attr.bool(default = False),
     },
     environ = ["CONDA_PREFIX", "PYTHON_BIN_PATH"],
+)
+
+def _local_python_headers_repository_impl(ctx):
+    conda_root = ctx.os.environ.get("CONDA_PREFIX", "")
+    python_bin = _resolve_python_bin(ctx, conda_root)
+    if python_bin == None:
+        fail("Could not locate the Python headers: no interpreter found. Checked PYTHON_BIN_PATH, CONDA_PREFIX/bin/python, CONDA_PREFIX/bin/python3, python, and python3.")
+    result = ctx.execute([
+        python_bin,
+        "-c",
+        "import sysconfig; print(sysconfig.get_paths()['include'])",
+    ])
+    include = result.stdout.strip()
+    if result.return_code != 0 or not include:
+        fail("Could not locate the Python headers using " + python_bin + ": " + result.stderr)
+    if not ctx.path(include + "/Python.h").exists:
+        fail("%s has no Python.h; install the Python development headers of %s." % (include, python_bin))
+    ctx.symlink(ctx.path(include), "python_include")
+    ctx.file(
+        "BUILD.bazel",
+        """
+load("@rules_cc//cc:defs.bzl", "cc_library")
+
+package(default_visibility = ["//visibility:public"], features = ["system_include_paths"])
+
+cc_library(
+    name = "python_headers",
+    hdrs = glob(["python_include/**/*.h"]),
+    includes = ["python_include"],
+)
+""",
+    )
+
+# The headers of the interpreter the extensions are built for, as
+# @local_config_python//:python_headers. pybind11_bazel's python_configure
+# provided this from PYTHON_BIN_PATH; that revision does not load on Bazel 9.
+local_python_headers_repository = repository_rule(
+    implementation = _local_python_headers_repository_impl,
+    environ = ["CONDA_PREFIX", "PYTHON_BIN_PATH", "PATH"],
 )
 
 def _valid_rocm_sdk_root(ctx, root):
@@ -375,7 +415,7 @@ def _local_rocm_sdk_bridge_repository_impl(ctx):
         """
 load("@rules_cc//cc:defs.bzl", "cc_library")
 
-package(default_visibility = ["//visibility:public"])
+package(default_visibility = ["//visibility:public"], features = ["system_include_paths"])
 
 filegroup(
     name = "hipcc",

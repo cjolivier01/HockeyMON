@@ -114,6 +114,10 @@ force_grid_wrap = 0
 use_parentheses = true
 ensure_newline_before_comments = true
 line_length = 100
+# isort also takes the name of the directory it runs in for a first-party
+# module. Bazel ran it in a directory called `hockeymon`, the old workspace
+# name; under MODULE.bazel that directory is `_main`.
+known_first_party = ["hockeymon"]
 
 [tool.pytest.ini_options]
 python_functions = "should_*"

@@ -1,5 +1,4 @@
 load("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
-load("@bazel_tools//tools/build_defs/repo:utils.bzl", "maybe")
 
 
 _RULE_DEPS = [
@@ -79,14 +78,11 @@ all_requirements = [requirement(name) for (name, _, _) in _RULE_DEPS]
 
 def pipenv_install_internal_dependencies():
     """
-    Fetch dependencies these rules depend on. Workspaces that use the pip_install rule can call this.
-
-    (However we call it from pip_install, making it optional for users to do so.)
+    Fetch dependencies these rules depend on. The `pipenv` module extension calls this.
     """
     for (name, url, sha256) in _RULE_DEPS:
-        maybe(
-            http_archive,
-            "pypi_{}".format(name),
+        http_archive(
+            name = "pypi_{}".format(name),
             url = url,
             sha256 = sha256,
             type = "zip",

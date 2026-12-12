@@ -189,6 +189,11 @@ fi
 # echo "LOGIN_PATH=${LOGIN_PATH}"
 
 BAZEL_FLAGS="--action_env=PATH=${LOGIN_PATH} --repo_env=PATH=${LOGIN_PATH}"
+# The overrides of a ROCm host's sibling checkouts, collected below.
+# bazel/bazel.sh adds them when it builds this workspace. Another workspace it
+# drives, external/hugin, has no such repositories, and Bazel 9 refuses an
+# override of a repository the workspace does not have.
+BAZEL_SIBLING_OVERRIDE_FLAGS=""
 
 DETECTED_TORCH_BACKEND="$(resolve_torch_backend | tr -d '\n' || true)"
 FORCED_TORCH_BACKEND="${HM_FORCE_TORCH_BACKEND:-}"
@@ -218,7 +223,7 @@ if [ "${TORCH_BACKEND}" = "rocm" ]; then
     sibling_path="${REPO_ROOT}/../${sibling_repo}"
     if [ -d "${sibling_path}" ]; then
       sibling_path="$(cd "${sibling_path}" && pwd)"
-      BAZEL_FLAGS="${BAZEL_FLAGS} --override_repository=${sibling_repo}=${sibling_path}"
+      BAZEL_SIBLING_OVERRIDE_FLAGS="${BAZEL_SIBLING_OVERRIDE_FLAGS} --override_repository=${sibling_repo}=${sibling_path}"
     fi
   done
 elif [ "${TORCH_BACKEND}" = "cuda" ]; then

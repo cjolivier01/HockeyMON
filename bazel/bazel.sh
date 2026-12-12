@@ -37,10 +37,15 @@ if [[ -z "${PYTHON_BIN_PATH:-}" ]]; then
   fi
 fi
 
-# pybind11_bazel's python_configure looks for this env var.
+# The repository rules that describe the extensions' interpreter look for this
+# env var.
 export PYTHON_BIN_PATH
 
 BAZEL_WORKSPACE_ROOT="$(find_bazel_workspace_root)"
+
+if [[ "${BAZEL_WORKSPACE_ROOT}" == "$(cd "${REPO_ROOT}" && pwd -P)" ]]; then
+  BAZEL_FLAGS="${BAZEL_FLAGS}${BAZEL_SIBLING_OVERRIDE_FLAGS:-}"
+fi
 
 for arg in "$@"; do
   if [[ "${arg}" != "//..." || -z "${BAZEL_WORKSPACE_ROOT}" ]]; then

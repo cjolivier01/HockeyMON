@@ -1,8 +1,9 @@
 load("@rules_python//python:defs.bzl", "py_binary", "py_library")
 load("@rules_python//python:packaging.bzl", "py_wheel")
-load("@pybind11_bazel//:build_defs.bzl", "pybind_extension")
+load("//bazel:pybind.bzl", "pybind_extension")
 load("@py_soabi//:soabi.bzl", "SOABI")  # Now this load will succeed
 load("@libtorch//:torch_backend.bzl", "TORCH_BACKEND")
+load("//bazel:repo_root.bzl", "repo_root")
 
 ROCM_COMPAT_COPTS = (
     [
@@ -11,7 +12,7 @@ ROCM_COMPAT_COPTS = (
         "-DJUT_INCLUDE_HIP_HEADERS",
         "-DC10_CUDA_NO_CMAKE_CONFIGURE_FILE",
         "-isystem",
-        "external/rocm_sdk_includes/include",
+        repo_root("@rocm_sdk_includes") + "/include",
     ] if TORCH_BACKEND == "rocm" else []
 )
 
