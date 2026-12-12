@@ -287,6 +287,28 @@ def should_reject_wrong_pose_topology_and_preserve_one_to_one_association():
         fresh_poses(pose, tracks)
 
 
+def should_reuse_verified_native_models_from_shared_home(tmp_path, monkeypatch):
+    import hashlib
+
+    from hmlib.models import player_analytics
+
+    contents = b"verified native model"
+    digest = hashlib.sha256(contents).hexdigest()
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "host-local-cache"))
+    monkeypatch.setattr(
+        player_analytics, "model_contract", lambda feature: {"onnx": {"sha256": digest}}
+    )
+    native = tmp_path / ".hstream/player-models/models" / digest / "model.onnx"
+    native.parent.mkdir(parents=True)
+    native.write_bytes(contents)
+    assert prepare_player_model("jersey") == native
+    assert not (tmp_path / "host-local-cache").exists()
+    native.write_bytes(b"corrupt")
+    with pytest.raises(ValueError, match="Native cached jersey model checksum mismatch"):
+        prepare_player_model("jersey")
+
+
 def should_validate_pinned_cached_bytes_before_model_loading(tmp_path):
     path = tmp_path / "parseq-hockey-cvprw2024-df48ad7463aa89a5.onnx"
     path.write_bytes(b"corrupt")

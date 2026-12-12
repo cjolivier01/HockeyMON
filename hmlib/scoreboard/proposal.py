@@ -33,7 +33,7 @@ def model_path() -> Path:
         if not path.is_file():
             raise FileNotFoundError(f"Scoreboard model does not exist: {path}")
         return path
-    path = Path.home() / ".cache" / "hstream" / "models" / MODEL_NAME
+    path = Path.home() / ".hstream" / "models" / MODEL_NAME
     if path.is_file():
         digest = hashlib.sha256()
         with path.open("rb") as handle:

@@ -45,10 +45,7 @@ def prepare_player_model(feature: str, cache_dir: Path | None = None) -> Path:
     """Download once, verify pinned bytes, and publish without partial cache files."""
     contract = model_contract(feature)
     native = (
-        Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache"))
-        / "hstream/player-models/models"
-        / contract["onnx"]["sha256"]
-        / "model.onnx"
+        Path.home() / ".hstream/player-models/models" / contract["onnx"]["sha256"] / "model.onnx"
     )
     if cache_dir is None and native.is_file():
         if _digest(native) != contract["onnx"]["sha256"]:

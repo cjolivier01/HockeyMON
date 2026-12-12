@@ -39,11 +39,7 @@ LABELS = (
 
 def model_path():
     override = os.environ.get("HM_RINK_LANDMARKS_ONNX_MODEL")
-    path = (
-        Path(override).expanduser()
-        if override
-        else Path.home() / ".cache/hstream/models" / MODEL_NAME
-    )
+    path = Path(override).expanduser() if override else Path.home() / ".hstream/models" / MODEL_NAME
     if path.is_file():
         if not override:
             digest = sha256_file(path)
