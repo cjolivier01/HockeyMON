@@ -116,7 +116,7 @@ preview_overlays:
   play: false
   rink: false
 
-# Browser overlay reference coordinates; desktop textures retain native pixels.
+# Shared overlay reference coordinates; desktop textures retain native pixels.
 preview_reference:
   program_width: 1600
   program_height: 900
