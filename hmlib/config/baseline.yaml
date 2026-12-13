@@ -116,17 +116,30 @@ preview_overlays:
   play: false
   rink: false
 
-# Shared Qt rendering size and browser overlay reference coordinates.
+# Browser overlay reference coordinates; desktop textures retain native pixels.
 preview_reference:
   program_width: 1600
   program_height: 900
   source_width: 1280
   source_height: 720
 
+# Native desktop textures, independent of every encoded/network output.
+# Prefer original pixels; reduce only to fit these bounds. Budget per preview
+# includes its converter pool plus texture/mip levels, not producer surfaces.
+# Two converter buffers plus texture reserve retain 7680x4320 within 512 MiB.
+desktop_preview:
+  max_width: 16384
+  max_height: 16384
+  max_gpu_bytes: 536870912
+  # NVIDIA GPU Super / VIC 10-tap; AMD uses area averaging.
+  interpolation: 3
+
 # Private selectable browser preview. Enabled only by an explicit native
 # --web-preview-run-id, with one supervisor-owned WEBRTC sink. The browser
 # receives its receipt limits in the native presentation capability.
 web_preview:
+  # GPU Super downsampling within the independent encoder size below.
+  interpolation: 3
   width: 1600
   height: 900
   rate_numerator: 30
