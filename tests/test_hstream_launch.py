@@ -738,6 +738,7 @@ def should_translate_initial_calibration_without_rewriting_saved_game(game, tmp_
             "--options",
             "pipeline.hmaudio.enable=1",
             "--options=pipeline.hmstitcher.properties.high-bit-depth=auto",
+            "--options=stitching.canvas_renderer=hugin",
             "--stitch-frame-time=00:00:09",
         ],
         envelope,
@@ -764,6 +765,11 @@ def should_translate_initial_calibration_without_rewriting_saved_game(game, tmp_
     )
     assert not any("pipeline.hmaudio.enable=" in arg for arg in command)
     assert "--options=pipeline.hmstitcher.properties.high-bit-depth=auto" in command
+    # Native calibration owns the map renderer. The desktop's choice reaches it
+    # as an option, which the native CLI applies after this overlay's copy of
+    # the baseline value.
+    assert "--options=stitching.canvas_renderer=hugin" in command
+    assert overlay["stitching"]["canvas_renderer"] == "native"
     assert "--stitch-frame-time=00:00:03" in command
     assert "--stitch-frame-time=00:00:09" not in command
     assert (game / "config.yaml").read_bytes() == before

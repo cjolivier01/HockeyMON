@@ -463,6 +463,31 @@ def should_accept_baseline_framing_on_opencv_backends(backend):
     )
 
 
+@pytest.mark.parametrize("renderer", ["native", "hugin", "something-else", None])
+def should_carry_the_native_canvas_renderer_without_interpreting_it(renderer):
+    """`stitching.canvas_renderer` belongs to native HStream's calibration.
+
+    The shared baseline names who renders a native calibration's maps, seam and
+    panorama. Python keeps the key and reads nothing from it: its own
+    calibration runs the Hugin tools as before, and the choice is no
+    calibration provenance, so no value of it changes the resolved settings or
+    their manifest. Validating the value is HStream's.
+    """
+    baseline = yaml.safe_load(
+        (
+            Path(settings_module.__file__).resolve().parents[1] / "config" / "baseline.yaml"
+        ).read_text()
+    )
+    assert baseline["stitching"]["canvas_renderer"] == "native"
+    shipped = read_stitching_settings({"stitching": baseline["stitching"]})
+    chosen = read_stitching_settings(
+        {"stitching": {**baseline["stitching"], "canvas_renderer": renderer}}
+    )
+    assert chosen == shipped
+    assert chosen.manifest() == shipped.manifest()
+    assert "canvas_renderer" not in json.dumps(chosen.manifest())
+
+
 def _bundle_baseline(tmp_path, monkeypatch, remove=(), **framing):
     """Point settings.py at a copy of the baseline with framing overridden.
 
