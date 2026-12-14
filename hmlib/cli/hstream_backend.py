@@ -340,6 +340,8 @@ class Supervisor:
                 runner.parent.parent / "hstream-model-prepare" / "hstream-model-prepare",
                 Path(str(runner) + ".runfiles")
                 / "kstream/src/apps/hstream-model-prepare/hstream-model-prepare",
+                Path(str(runner) + ".runfiles")
+                / "_main/src/apps/hstream-model-prepare/hstream-model-prepare",
             ]
         )
         helper = next(

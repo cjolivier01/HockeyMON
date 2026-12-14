@@ -2,6 +2,7 @@ load("@rules_python//python:defs.bzl", "py_test")
 load("@python_deps//:requirements.bzl", "requirement")
 load("//tools/python/pytest:defs.bzl", "pytest_test")
 load("@libtorch//:torch_backend.bzl", "TORCH_BACKEND")
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
 
 CUDA_TEST_COMPATIBLE_WITH = [] if TORCH_BACKEND == "cuda" else ["@platforms//:incompatible"]
 ROCM_TEST_COMPATIBLE_WITH = [] if TORCH_BACKEND == "rocm" else ["@platforms//:incompatible"]

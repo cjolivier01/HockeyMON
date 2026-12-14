@@ -3,6 +3,7 @@ camera_gpt_*.pt
 /aspennet.dot
 /*.avi
 /bazel-*
+/MODULE.bazel.lock
 /blended.txt
 /build
 /.cache

@@ -1,5 +1,11 @@
 # Bazel is only available for amd64 and arm64.
 
+load("@rules_cc//cc:defs.bzl", "cc_library")
+
+# The headers of an installed library are system headers: -isystem, as before
+# Bazel 9 made a target's `includes` plain -I.
+package(features = ["system_include_paths"])
+
 config_setting(
   name = "aarch64-linux-gnu",
   define_values = {"multiarch": "aarch64-linux-gnu"},
@@ -18,7 +24,7 @@ cc_library(
       # while newer distros place it under opencv4/opencv2 directly.
       "x86_64-linux-gnu/opencv4/opencv2/cvconfig.h",
       "aarch64-linux-gnu/opencv4/opencv2/cvconfig.h",
-  ]),
+  ], allow_empty = True),
   includes = [
       "opencv4",
       "x86_64-linux-gnu/opencv4",

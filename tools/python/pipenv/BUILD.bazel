@@ -1,4 +1,5 @@
 load("//tools/python/pipenv:repositories.bzl", "all_requirements")
+load("@rules_python//python:defs.bzl", "py_binary")
 
 py_binary(
     name="pipenv",

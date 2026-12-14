@@ -20,7 +20,7 @@ def _find_workspace_root() -> Path:
         return Path(env_root).resolve()
     here = Path(__file__).resolve()
     for parent in [here] + list(here.parents):
-        if (parent / "WORKSPACE").exists() or (parent / "WORKSPACE.bazel").exists():
+        if any((parent / name).exists() for name in ("MODULE.bazel", "WORKSPACE", "WORKSPACE.bazel")):
             return parent
     return Path.cwd().resolve()
 

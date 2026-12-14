@@ -51,7 +51,7 @@ def _find_workspace_root() -> Path:
     env_root = os.environ.get("BUILD_WORKSPACE_DIRECTORY")
     if env_root:
         return Path(env_root).resolve()
-    marker_names = ("WORKSPACE", "WORKSPACE.bazel")
+    marker_names = ("MODULE.bazel", "WORKSPACE", "WORKSPACE.bazel")
     here = Path(__file__).resolve()
     for parent in [here] + list(here.parents):
         if any((parent / name).exists() for name in marker_names):

@@ -131,6 +131,9 @@ desktop_preview:
   max_width: 16384
   max_height: 16384
   max_gpu_bytes: 536870912
+  # Low-memory Program runs reserve at most 32 MiB per desktop preview route.
+  # This bounds only previews; processing, calibration and archives keep their resolution.
+  low_memory_max_gpu_bytes: 33554432
   # NVIDIA GPU Super / VIC 10-tap; AMD uses area averaging.
   interpolation: 3
 

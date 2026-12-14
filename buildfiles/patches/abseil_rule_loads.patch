@@ -1,0 +1,288 @@
+diff --git a/absl/algorithm/BUILD.bazel b/absl/algorithm/BUILD.bazel
+index 9a723e5..01ca5fc 100644
+--- a/absl/algorithm/BUILD.bazel
++++ b/absl/algorithm/BUILD.bazel
+@@ -20,6 +20,7 @@ load(
+     "ABSL_DEFAULT_LINKOPTS",
+     "ABSL_TEST_COPTS",
+ )
++load("@rules_cc//cc:defs.bzl", "cc_library", "cc_test")
+ 
+ package(
+     default_visibility = ["//visibility:public"],
+diff --git a/absl/base/BUILD.bazel b/absl/base/BUILD.bazel
+index a7827db..e522bbe 100644
+--- a/absl/base/BUILD.bazel
++++ b/absl/base/BUILD.bazel
+@@ -20,6 +20,7 @@ load(
+     "ABSL_DEFAULT_LINKOPTS",
+     "ABSL_TEST_COPTS",
+ )
++load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library", "cc_test")
+ 
+ package(
+     default_visibility = ["//visibility:public"],
+diff --git a/absl/cleanup/BUILD.bazel b/absl/cleanup/BUILD.bazel
+index 2c20224..3053499 100644
+--- a/absl/cleanup/BUILD.bazel
++++ b/absl/cleanup/BUILD.bazel
+@@ -18,6 +18,7 @@ load(
+     "ABSL_DEFAULT_LINKOPTS",
+     "ABSL_TEST_COPTS",
+ )
++load("@rules_cc//cc:defs.bzl", "cc_library", "cc_test")
+ 
+ package(
+     default_visibility = ["//visibility:public"],
+diff --git a/absl/container/BUILD.bazel b/absl/container/BUILD.bazel
+index 19dc91d..4653350 100644
+--- a/absl/container/BUILD.bazel
++++ b/absl/container/BUILD.bazel
+@@ -20,6 +20,7 @@ load(
+     "ABSL_DEFAULT_LINKOPTS",
+     "ABSL_TEST_COPTS",
+ )
++load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library", "cc_test")
+ 
+ package(
+     default_visibility = ["//visibility:public"],
+diff --git a/absl/crc/BUILD.bazel b/absl/crc/BUILD.bazel
+index b659a7e..5bd82aa 100644
+--- a/absl/crc/BUILD.bazel
++++ b/absl/crc/BUILD.bazel
+@@ -18,6 +18,7 @@ load(
+     "ABSL_DEFAULT_LINKOPTS",
+     "ABSL_TEST_COPTS",
+ )
++load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library", "cc_test")
+ 
+ package(
+     default_visibility = ["//visibility:private"],
+diff --git a/absl/debugging/BUILD.bazel b/absl/debugging/BUILD.bazel
+index 6e61bb3..5db92c1 100644
+--- a/absl/debugging/BUILD.bazel
++++ b/absl/debugging/BUILD.bazel
+@@ -20,6 +20,7 @@ load(
+     "ABSL_DEFAULT_LINKOPTS",
+     "ABSL_TEST_COPTS",
+ )
++load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library", "cc_test")
+ 
+ package(
+     default_visibility = ["//visibility:public"],
+diff --git a/absl/flags/BUILD.bazel b/absl/flags/BUILD.bazel
+index d9a3034..be0c0ab 100644
+--- a/absl/flags/BUILD.bazel
++++ b/absl/flags/BUILD.bazel
+@@ -20,6 +20,7 @@ load(
+     "ABSL_DEFAULT_LINKOPTS",
+     "ABSL_TEST_COPTS",
+ )
++load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library", "cc_test")
+ 
+ package(
+     default_visibility = ["//visibility:public"],
+diff --git a/absl/functional/BUILD.bazel b/absl/functional/BUILD.bazel
+index 56380cb..52ba05e 100644
+--- a/absl/functional/BUILD.bazel
++++ b/absl/functional/BUILD.bazel
+@@ -20,6 +20,7 @@ load(
+     "ABSL_DEFAULT_LINKOPTS",
+     "ABSL_TEST_COPTS",
+ )
++load("@rules_cc//cc:defs.bzl", "cc_library", "cc_test")
+ 
+ package(
+     default_visibility = ["//visibility:public"],
+diff --git a/absl/hash/BUILD.bazel b/absl/hash/BUILD.bazel
+index 66ad2ad..a30161c 100644
+--- a/absl/hash/BUILD.bazel
++++ b/absl/hash/BUILD.bazel
+@@ -20,6 +20,7 @@ load(
+     "ABSL_DEFAULT_LINKOPTS",
+     "ABSL_TEST_COPTS",
+ )
++load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library", "cc_test")
+ 
+ package(
+     default_visibility = ["//visibility:public"],
+diff --git a/absl/log/BUILD.bazel b/absl/log/BUILD.bazel
+index dc9b0b4..53becdb 100644
+--- a/absl/log/BUILD.bazel
++++ b/absl/log/BUILD.bazel
+@@ -20,6 +20,7 @@ load(
+     "ABSL_DEFAULT_LINKOPTS",
+     "ABSL_TEST_COPTS",
+ )
++load("@rules_cc//cc:defs.bzl", "cc_library", "cc_test")
+ 
+ package(
+     default_visibility = ["//visibility:public"],
+diff --git a/absl/log/internal/BUILD.bazel b/absl/log/internal/BUILD.bazel
+index 594f867..86c18bc 100644
+--- a/absl/log/internal/BUILD.bazel
++++ b/absl/log/internal/BUILD.bazel
+@@ -20,6 +20,7 @@ load(
+     "ABSL_DEFAULT_LINKOPTS",
+     "ABSL_TEST_COPTS",
+ )
++load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library", "cc_test")
+ 
+ package(
+     default_visibility = [
+diff --git a/absl/memory/BUILD.bazel b/absl/memory/BUILD.bazel
+index d50a502..4b958a2 100644
+--- a/absl/memory/BUILD.bazel
++++ b/absl/memory/BUILD.bazel
+@@ -20,6 +20,7 @@ load(
+     "ABSL_DEFAULT_LINKOPTS",
+     "ABSL_TEST_COPTS",
+ )
++load("@rules_cc//cc:defs.bzl", "cc_library", "cc_test")
+ 
+ package(
+     default_visibility = ["//visibility:public"],
+diff --git a/absl/meta/BUILD.bazel b/absl/meta/BUILD.bazel
+index d01cb8a..c38dc0a 100644
+--- a/absl/meta/BUILD.bazel
++++ b/absl/meta/BUILD.bazel
+@@ -20,6 +20,7 @@ load(
+     "ABSL_DEFAULT_LINKOPTS",
+     "ABSL_TEST_COPTS",
+ )
++load("@rules_cc//cc:defs.bzl", "cc_library", "cc_test")
+ 
+ package(
+     default_visibility = ["//visibility:public"],
+diff --git a/absl/numeric/BUILD.bazel b/absl/numeric/BUILD.bazel
+index 7b92eed..283dc0a 100644
+--- a/absl/numeric/BUILD.bazel
++++ b/absl/numeric/BUILD.bazel
+@@ -18,6 +18,7 @@ load(
+     "ABSL_DEFAULT_LINKOPTS",
+     "ABSL_TEST_COPTS",
+ )
++load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library", "cc_test")
+ 
+ package(
+     default_visibility = ["//visibility:public"],
+diff --git a/absl/profiling/BUILD.bazel b/absl/profiling/BUILD.bazel
+index c5e3b00..ff728b2 100644
+--- a/absl/profiling/BUILD.bazel
++++ b/absl/profiling/BUILD.bazel
+@@ -18,6 +18,7 @@ load(
+     "ABSL_DEFAULT_LINKOPTS",
+     "ABSL_TEST_COPTS",
+ )
++load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library", "cc_test")
+ 
+ package(
+     default_visibility = ["//visibility:private"],
+diff --git a/absl/random/BUILD.bazel b/absl/random/BUILD.bazel
+index ef8ac7e..e358fc6 100644
+--- a/absl/random/BUILD.bazel
++++ b/absl/random/BUILD.bazel
+@@ -22,6 +22,7 @@ load(
+     "ABSL_DEFAULT_LINKOPTS",
+     "ABSL_TEST_COPTS",
+ )
++load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library", "cc_test")
+ 
+ package(
+     default_visibility = ["//visibility:public"],
+diff --git a/absl/random/internal/BUILD.bazel b/absl/random/internal/BUILD.bazel
+index 666f411..59da6b9 100644
+--- a/absl/random/internal/BUILD.bazel
++++ b/absl/random/internal/BUILD.bazel
+@@ -23,6 +23,7 @@ load(
+     "ABSL_DEFAULT_LINKOPTS",
+     "ABSL_TEST_COPTS",
+ )
++load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library", "cc_test")
+ 
+ default_package_visibility = [
+     "//absl/random:__pkg__",
+diff --git a/absl/status/BUILD.bazel b/absl/status/BUILD.bazel
+index b0eb27a..e1c2feb 100644
+--- a/absl/status/BUILD.bazel
++++ b/absl/status/BUILD.bazel
+@@ -23,6 +23,7 @@ load(
+     "ABSL_DEFAULT_LINKOPTS",
+     "ABSL_TEST_COPTS",
+ )
++load("@rules_cc//cc:defs.bzl", "cc_library", "cc_test")
+ 
+ package(
+     default_visibility = ["//visibility:public"],
+diff --git a/absl/strings/BUILD.bazel b/absl/strings/BUILD.bazel
+index 81b8d89..42a8a85 100644
+--- a/absl/strings/BUILD.bazel
++++ b/absl/strings/BUILD.bazel
+@@ -19,6 +19,7 @@ load(
+     "ABSL_DEFAULT_LINKOPTS",
+     "ABSL_TEST_COPTS",
+ )
++load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library", "cc_test")
+ 
+ package(
+     default_visibility = ["//visibility:public"],
+diff --git a/absl/synchronization/BUILD.bazel b/absl/synchronization/BUILD.bazel
+index 867e986..dee4ad0 100644
+--- a/absl/synchronization/BUILD.bazel
++++ b/absl/synchronization/BUILD.bazel
+@@ -20,6 +20,7 @@ load(
+     "ABSL_DEFAULT_LINKOPTS",
+     "ABSL_TEST_COPTS",
+ )
++load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library", "cc_test")
+ 
+ package(
+     default_visibility = ["//visibility:private"],
+diff --git a/absl/time/BUILD.bazel b/absl/time/BUILD.bazel
+index 474c18f..543c1fd 100644
+--- a/absl/time/BUILD.bazel
++++ b/absl/time/BUILD.bazel
+@@ -20,6 +20,7 @@ load(
+     "ABSL_DEFAULT_LINKOPTS",
+     "ABSL_TEST_COPTS",
+ )
++load("@rules_cc//cc:defs.bzl", "cc_library", "cc_test")
+ 
+ package(
+     default_visibility = ["//visibility:public"],
+diff --git a/absl/time/internal/cctz/BUILD.bazel b/absl/time/internal/cctz/BUILD.bazel
+index da30a0f..8ee7f11 100644
+--- a/absl/time/internal/cctz/BUILD.bazel
++++ b/absl/time/internal/cctz/BUILD.bazel
+@@ -13,6 +13,7 @@
+ #   limitations under the License.
+ 
+ load("//absl:copts/configure_copts.bzl", "ABSL_DEFAULT_COPTS", "ABSL_DEFAULT_LINKOPTS", "ABSL_TEST_COPTS")
++load("@rules_cc//cc:defs.bzl", "cc_library", "cc_test")
+ 
+ package(features = [
+     "header_modules",
+diff --git a/absl/types/BUILD.bazel b/absl/types/BUILD.bazel
+index 532afa6..36c09fd 100644
+--- a/absl/types/BUILD.bazel
++++ b/absl/types/BUILD.bazel
+@@ -19,6 +19,7 @@ load(
+     "ABSL_DEFAULT_LINKOPTS",
+     "ABSL_TEST_COPTS",
+ )
++load("@rules_cc//cc:defs.bzl", "cc_library", "cc_test")
+ 
+ package(
+     default_visibility = ["//visibility:public"],
+diff --git a/absl/utility/BUILD.bazel b/absl/utility/BUILD.bazel
+index 0b6ce3b..e5bbc72 100644
+--- a/absl/utility/BUILD.bazel
++++ b/absl/utility/BUILD.bazel
+@@ -20,6 +20,7 @@ load(
+     "ABSL_DEFAULT_LINKOPTS",
+     "ABSL_TEST_COPTS",
+ )
++load("@rules_cc//cc:defs.bzl", "cc_library", "cc_test")
+ 
+ package(
+     default_visibility = ["//visibility:public"],

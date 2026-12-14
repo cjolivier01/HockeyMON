@@ -1,4 +1,4 @@
-"""License notices for a HockeyMON distribution built with rules_python 0.13."""
+"""License notices for a HockeyMON distribution built with rules_python."""
 
 def wheel_notices(extra_notices = []):
     # Both binary wheels ship Enblend. Only the non-ARM builds ship Multiblend.

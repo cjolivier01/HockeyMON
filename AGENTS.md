@@ -16,6 +16,7 @@
 - Package wheel: `./run.sh //hmlib:bdist_wheel`.
 - Run tracker locally (example): `EXP_NAME=dev VIDEO=video.mp4 ./hm_run.sh`.
  - Plain `bazelisk` defaults to `--config=rocm` (`.bazelrc`); on a CUDA machine pass `--config=cuda` or use `./bazel/bazel.sh`, which appends the detected backend.
+ - Bazel 9 (`.bazelversion`); external dependencies are in `MODULE.bazel`, there is no `WORKSPACE`. hm-cupano and jetson-utils are pinned at Bazel 9 commits of their own and take no patch. The pinned multiblend, enblend-enfuse and abseil revisions predate Bazel 9 and get the `load()` lines it requires from `buildfiles/patches/` (multiblend's and enblend's also keep their include directories `-isystem`): when repinning one, regenerate its patch, or drop it once the new revision is a Bazel 9 one. The build files of installed and third-party libraries ask for `system_include_paths`, so their `includes` are `-isystem` as under Bazel 6; a new one needs the same line, and so does a target under `hockeymon/csrc` that declares `includes`. On a ROCm host the wrapper, `bazel/bazel.sh`, builds the sibling checkouts `../hm-cupano` and `../jetson-utils` instead of the pins, when they exist: `.bazel_setup.sh` collects the two overrides and the wrapper passes them when it builds this workspace. Those checkouts have to be on a Bazel 9 revision themselves. Keep `--noreuse_sandbox_directories` in `.bazelrc`: with sandbox reuse, a test whose runfiles get an empty `__init__.py` from Bazel writes it through the previous test's symlink and empties the source file in the checkout (`hmlib/__init__.py` was, once).
 
 ### Handy local debugging command
 
@@ -46,6 +47,7 @@
 - Create regular PRs, not draft PRs, unless the user explicitly asks for a draft.
 - Use task-focused branch names without AI/tooling prefixes such as `codex/`.
 - Do not mention AI agents or coding tools in PR titles or descriptions; PR comments may mention them when useful.
+- Review rounds: when a PR here is reviewed in rounds, as HockeyMONStream's `AGENTS.md` describes, documentation-only and code-comment-only fixes, the commit message and the PR description among them, do not need another review round and can be applied directly.
 - Assets: do not commit large datasets or model weights; use `datasets/` and `pretrained/` symlinks.
 
 ### Worktrees

@@ -1,8 +1,21 @@
+load("@rules_cc//cc:defs.bzl", "cc_library")
+
+# The headers of an installed library are system headers: -isystem, as before
+# Bazel 9 made a target's `includes` plain -I.
+package(features = ["system_include_paths"])
+
 filegroup(
     name = "libtorch_so_files",
     srcs = [
 %{LIBTORCH_SO_FILES}
     ],
+    visibility = ["//visibility:public"],
+)
+
+# The headers, for the rules that pass them to a compiler themselves.
+filegroup(
+    name = "libtorch_headers",
+    srcs = glob(["include/**/*.h*"]),
     visibility = ["//visibility:public"],
 )
 

@@ -1,5 +1,10 @@
 load("@rules_cc//cc:defs.bzl", "cc_import", "cc_library")
 load("@libtorch//:torch_backend.bzl", "TORCH_BACKEND")
+load("//bazel:repo_root.bzl", "repo_root")
+
+# The kernel genrules below name these repositories by path.
+_LIBTORCH = repo_root("@libtorch")
+_JETSON_UTILS = repo_root("@jetson-utils")
 
 ROCM_COMPAT_COPTS = (
     [
@@ -38,6 +43,9 @@ cc_library(
         "-fPIC",
         "-Wno-error=comment",
     ] + ROCM_COMPAT_COPTS,
+    # What depends on this target takes its directory as a system include
+    # directory, as it did before Bazel 9 made `includes` plain -I.
+    features = ["system_include_paths"],
     includes = [
         ".",
     ],
@@ -55,6 +63,10 @@ genrule(
         "bytetrack_cuda_ops.h",
         "torch_cuda_compat.h",
         "@jetson-utils//cuda:cuda_compat_includes",
+        # Named by path below. Declared, so that the repository is in place
+        # before this runs: Bazel no longer lays out every repository of a
+        # build before the first action.
+        "@libtorch//:libtorch_headers",
     ],
     outs = ["libbytetrack_cuda_kernels_cuda.a"],
     cmd = """
@@ -116,7 +128,7 @@ fi
   -Iexternal/jetson-utils/cuda \
   $(location bytetrack_cuda_kernels.cu) -o "$${OBJ}"
 ar rcs "$@" "$${OBJ}"
-""",
+""".replace("external/libtorch", _LIBTORCH).replace("external/jetson-utils", _JETSON_UTILS),
     tags = ["no-sandbox"],
     tools = ["@cuda_sdk//:nvcc"],
     target_compatible_with = CUDA_KERNEL_COMPATIBLE_WITH,
@@ -137,6 +149,7 @@ genrule(
         "bytetrack_cuda_ops.h",
         "torch_cuda_compat.h",
         "@jetson-utils//cuda:cuda_compat_hdrs",
+        "@libtorch//:libtorch_headers",
     ],
     outs = ["libbytetrack_cuda_kernels_hip.a"],
     cmd = """
@@ -167,7 +180,7 @@ fi
   -x hip \
   $(location bytetrack_cuda_kernels.cu) -o "$${OBJ}"
 ar rcs "$@" "$${OBJ}"
-""",
+""".replace("external/libtorch", _LIBTORCH).replace("external/jetson-utils", _JETSON_UTILS),
     tags = ["no-sandbox"],
     tools = ["@rocm_sdk_includes//:hipcc"],
     target_compatible_with = ROCM_KERNEL_COMPATIBLE_WITH,

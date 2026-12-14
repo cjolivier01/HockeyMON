@@ -24,6 +24,9 @@ cc_library(
     linkopts = [
         "-lgomp",
     ],
+    # What depends on this target takes its directory as a system include
+    # directory, as it did before Bazel 9 made `includes` plain -I.
+    features = ["system_include_paths"],
     includes = ["."],
     visibility = ["//visibility:public"],
 )

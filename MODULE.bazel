@@ -1,26 +1,437 @@
-###############################################################################
-# Bazel now uses Bzlmod by default to manage external dependencies.
-# Please consider migrating your external dependencies from WORKSPACE to MODULE.bazel.
-#
-# For more details, please check https://github.com/bazelbuild/bazel/issues/18958
-###############################################################################
-# bazel_dep(name = "rules_python", version = "1.0.0")
+module(name = "hockeymon")
 
-# pip = use_extension("@rules_python//python/extensions:pip.bzl", "pip")
+bazel_dep(name = "bazel_skylib", version = "1.9.2")
+bazel_dep(name = "platforms", version = "1.1.0")
+bazel_dep(name = "rules_cc", version = "0.2.30")
+bazel_dep(name = "rules_cuda", version = "0.4.0")
+bazel_dep(name = "rules_python", version = "2.5.2")
+bazel_dep(name = "rules_shell", version = "0.10.0")
 
-# pip.parse(
-#     hub_name = "pip",
-#     python_version = "3.11",
-#     requirements_lock = "//app:requirements_lock.txt",
-# )
+# The installed CUDA toolkit: CUDA_PATH, else the one `ptxas` is found in, else
+# /usr/local/cuda. rules_cuda registers the toolchains of the repository it
+# calls `cuda`; the build files of the pinned hm-cupano and jetson-utils know
+# it as `local_cuda`.
+cuda = use_extension("@rules_cuda//cuda:extensions.bzl", "toolchain")
+cuda.toolkit(
+    name = "cuda",
+    toolkit_path = "",
+)
+use_repo(cuda, local_cuda = "cuda")
 
-# python = use_extension("@rules_python//python/extensions:python.bzl", "python")
+# Python rules (py_binary, py_test, the lint and wheel tooling) run a hermetic
+# CPython 3.10.2, the interpreter WORKSPACE registered; the Pipfile requires
+# 3.10. The extensions and the runtime tests use the interpreter of
+# PYTHON_BIN_PATH/CONDA_PREFIX instead: see local_config_python, libpython and
+# libtorch below.
+python = use_extension("@rules_python//python/extensions:python.bzl", "python")
+python.defaults(python_version = "3.10.2")
+python.toolchain(python_version = "3.10.2")
+use_repo(python, "python_3_10_2_host")
 
-# python.toolchain(
-#     ignore_root_user_error = True,
-#     is_default = True,
-#     python_version = "3.11",
-# )
+# Third-party Python libraries from Pipfile.lock: the repository's own pipenv
+# rule turns the lockfile into requirements, which rules_python then resolves.
+pipenv = use_extension("//tools/python/pipenv:extensions.bzl", "pipenv")
+pipenv.lock(
+    name = "python_deps_lockfile",
+    pipfile = "//:Pipfile",
+    pipfile_lock = "//:Pipfile.lock",
+    python_interpreter_target = "@python_3_10_2_host//:python",
+)
+use_repo(
+    pipenv,
+    "pypi_certifi",
+    "pypi_distlib",
+    "pypi_filelock",
+    "pypi_pipenv",
+    "pypi_platformdirs",
+    "pypi_setuptools",
+    "pypi_virtualenv",
+    "pypi_virtualenv-clone",
+    "python_deps_lockfile",
+)
 
-# use_repo(pip, "pip")
-# use_repo(python, "python_3_11")
+pip = use_extension("@rules_python//python/extensions:pip.bzl", "pip")
+pip.parse(
+    hub_name = "python_deps",
+    python_version = "3.10.2",
+    requirements_lock = "@python_deps_lockfile//:requirements-lock.txt",
+)
+use_repo(pip, "python_deps")
+
+git_repository = use_repo_rule("@bazel_tools//tools/build_defs/repo:git.bzl", "git_repository")
+
+http_archive = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
+
+new_local_repository = use_repo_rule("@bazel_tools//tools/build_defs/repo:local.bzl", "new_local_repository")
+
+conda_repository = use_repo_rule("//bazel:dependencies.bzl", "conda_repository")
+
+local_python_headers_repository = use_repo_rule("//bazel:dependencies.bzl", "local_python_headers_repository")
+
+local_rocm_sdk_bridge_repository = use_repo_rule("//bazel:dependencies.bzl", "local_rocm_sdk_bridge_repository")
+
+py_soabi = use_repo_rule("//bazel:py_soabi.bzl", "py_soabi")
+
+environment = use_repo_rule("//tools/environment:defs.bzl", "environment")
+
+ubuntu_glibc_repository = use_repo_rule("//tools/packaging/wheel:ubuntu_glibc_repository.bzl", "ubuntu_glibc_repository")
+
+local_rocm_repository = use_repo_rule("@hm-cupano//bazel:dependencies.bzl", "local_rocm_repository")
+
+local_cuda_sdk_repository = use_repo_rule("@jetson-utils//bazel:dependencies.bzl", "local_cuda_sdk_repository")
+
+ubuntu_glibc_repository(name = "ubuntu2204_glibc")
+
+# Make secrets available for build and publish. These should be set on the host.
+environment(
+    name = "secrets",
+    variables = {
+        "PYPI_URL": "http://localhost:6006",
+        "PYPI_USERNAME": "admin",
+        "PYPI_PASSWORD": "password",
+    },
+)
+
+py_soabi(name = "py_soabi")
+
+# coverage.sh runs @lcov//:genhtml.
+http_archive(
+    name = "lcov",
+    build_file_content = """\
+package(default_visibility = ["//visibility:public"])
+
+exports_files(
+    ["bin/genhtml"]
+)
+
+genrule(
+    name="genhtml",
+    srcs=[],
+    outs=["out/genhtml"],
+    cmd="cp $(location bin/genhtml) $@",
+    tools=["bin/genhtml"],
+    executable=True,
+)
+
+""",
+    sha256 = "987031ad5528c8a746d4b52b380bc1bffe412de1f2b9c2ba5224995668e3240b",
+    strip_prefix = "lcov-1.16",
+    type = "tar.gz",
+    url = "https://github.com/linux-test-project/lcov/releases/download/v1.16/lcov-1.16.tar.gz",
+)
+
+http_archive(
+    name = "pybind11",
+    build_file = "//bazel:pybind11.BUILD",
+    sha256 = "741633da746b7c738bb71f1854f957b9da660bcd2dce68d71949037f0969d0ca",
+    # Python 3.14 support, including standalone bindings without Torch headers.
+    strip_prefix = "pybind11-3.0.1",
+    urls = ["https://github.com/pybind/pybind11/archive/refs/tags/v3.0.1.tar.gz"],
+)
+
+# The headers of the interpreter of PYTHON_BIN_PATH, else of CONDA_PREFIX, as
+# pybind11_bazel's python_configure provided them.
+local_python_headers_repository(name = "local_config_python")
+
+################################ Eigen Setup ################################
+http_archive(
+    name = "eigen",
+    build_file_content = """
+load("@rules_cc//cc:defs.bzl", "cc_library")
+
+package(features = ["system_include_paths"])
+
+# TODO(keir): Replace this with a better version, like from TensorFlow.
+# See https://github.com/ceres-solver/ceres-solver/issues/337.
+cc_library(
+    name = 'eigen',
+    srcs = [],
+    includes = ['.'],
+    hdrs = glob(['Eigen/**']),
+    visibility = ['//visibility:public'],
+)
+""",
+    sha256 = "0215c6593c4ee9f1f7f28238c4e8995584ebf3b556e9dbf933d84feb98d5b9ef",
+    strip_prefix = "eigen-3.3.8",
+    urls = [
+        "https://gitlab.com/libeigen/eigen/-/archive/3.3.8/eigen-3.3.8.tar.bz2",
+    ],
+)
+
+# hm-cupano and jetson-utils are pinned at their own Bazel 9 commits. The
+# abseil, multiblend and enblend-enfuse revisions below predate Bazel 9:
+# buildfiles/patches gives their build files the rule loads Bazel 9 requires,
+# and keeps multiblend's and enblend's include directories -isystem.
+
+################################ Abseil Setup #################################
+
+git_repository(
+    name = "com_google_absl",
+    commit = "9ac7062b1860d895fb5a8cbf58c3e9ef8f674b5f",
+    patch_args = ["-p1"],
+    patches = ["//buildfiles/patches:abseil_rule_loads.patch"],
+    remote = "https://github.com/abseil/abseil-cpp.git",
+)
+
+################################ PyTorch Setup ################################
+
+conda_repository(
+    name = "libpython",
+    build_file = "//buildfiles/third_party:libpython.BUILD",
+    # the {python} gets filled in at repo-fetch time
+    files = ["lib/libpython{python}.so"],
+)
+
+conda_repository(
+    name = "libtorch",
+    build_file = "//buildfiles/third_party:pytorch.BUILD",
+    # the {python} gets filled in at repo-fetch time
+    package_dir = "lib/python{python}/site-packages/torch",
+    strip_prefix = "lib/python{python}/site-packages/torch",
+    torch_aware = True,
+)
+
+################################ HockeyMON Sub-Modules ################################
+git_repository(
+    name = "hm-cupano",
+    commit = "a89fe1f596043bd3a4c97e7344c843bb9b5cd8b0",
+    remote = "https://github.com/cjolivier01/hm-cupano.git",
+)
+
+local_rocm_repository(
+    name = "local_rocm",
+)
+
+git_repository(
+    name = "jetson-utils",
+    commit = "ee8b2fb976ec60c79e5c9e33dd01e19359587769",
+    remote = "https://github.com/cjolivier01/jetson-utils.git",
+)
+
+local_cuda_sdk_repository(
+    name = "cuda_sdk",
+)
+
+local_rocm_sdk_bridge_repository(
+    name = "rocm_sdk_includes",
+)
+
+################################ Multiblend ################################
+git_repository(
+    name = "multiblend",
+    commit = "4fe978fbd6b89a61dbcc290e22e656e5ed0cefd8",
+    patch_args = ["-p1"],
+    patch_cmds = ["""echo 'exports_files(["licences.txt"])' >> BUILD.bazel"""],
+    patches = ["//buildfiles/patches:multiblend_bazel9.patch"],
+    remote = "https://github.com/cjolivier01/multiblend.git",
+)
+
+################################ Enblend/Enfuse ################################
+
+git_repository(
+    name = "enblend-enfuse",
+    commit = "211ec910fed567ac12b6e1ba455e77764585c367",
+    patch_args = ["-p1"],
+    patch_cmds = ["""echo 'exports_files(["AUTHORS", "COPYING"])' >> BUILD.bazel"""],
+    patches = ["//buildfiles/patches:enblend_enfuse_bazel9.patch"],
+    remote = "https://github.com/cjolivier01/enblend-enfuse.git",
+)
+
+new_local_repository(
+    name = "boost",
+    path = "/usr",
+    build_file_content = """
+load("@rules_cc//cc:defs.bzl", "cc_library")
+package(features = ["system_include_paths"])
+cc_library(
+    name = "filesystem",
+    hdrs = glob(["include/boost/**/*.hpp"], allow_empty = True),
+    includes = ["include"],
+    linkopts = ["-lboost_filesystem", "-lboost_system"],
+    visibility = ["//visibility:public"],
+)
+cc_library(
+    name = "system",
+    hdrs = glob(["include/boost/**/*.hpp"], allow_empty = True),
+    includes = ["include"],
+    linkopts = ["-lboost_system"],
+    visibility = ["//visibility:public"],
+)
+cc_library(
+    name = "algorithm",
+    hdrs = glob(["include/boost/**/*.hpp"], allow_empty = True),
+    includes = ["include"],
+    visibility = ["//visibility:public"],
+)
+cc_library(
+    name = "math",
+    hdrs = glob(["include/boost/**/*.hpp"], allow_empty = True),
+    includes = ["include"],
+    visibility = ["//visibility:public"],
+)
+""",
+)
+
+new_local_repository(
+    name = "gsl",
+    path = "/usr",
+    build_file_content = """
+load("@rules_cc//cc:defs.bzl", "cc_library")
+package(features = ["system_include_paths"])
+cc_library(
+    name = "gsl",
+    hdrs = glob(["include/gsl/*.h"], allow_empty = True),
+    includes = ["include"],
+    linkopts = ["-lgsl", "-lgslcblas"],
+    visibility = ["//visibility:public"],
+)
+""",
+)
+
+http_archive(
+    name = "vigra",
+    build_file = "//buildfiles/third_party:vigra.BUILD",
+    sha256 = "4841936f5c3c137611ec782e293d961df29d3b5b70ade8cb711374de0f4cb5d3",
+    strip_prefix = "vigra-Version-1-11-2",
+    urls = ["https://github.com/ukoethe/vigra/archive/refs/tags/Version-1-11-2.tar.gz"],
+)
+
+new_local_repository(
+    name = "libtiff",
+    path = "/usr",
+    build_file_content = """
+load("@rules_cc//cc:defs.bzl", "cc_library")
+package(features = ["system_include_paths"])
+cc_library(
+    name = "tiff",
+    hdrs = glob(["include/tiff*.h"], allow_empty = True),
+    includes = ["include"],
+    linkopts = ["-ltiff"],
+    visibility = ["//visibility:public"],
+)
+""",
+)
+
+new_local_repository(
+    name = "libjpeg",
+    path = "/usr",
+    build_file_content = """
+load("@rules_cc//cc:defs.bzl", "cc_library")
+package(features = ["system_include_paths"])
+cc_library(
+    name = "jpeg",
+    hdrs = glob(["include/j*.h"], allow_empty = True),
+    includes = ["include"],
+    linkopts = ["-ljpeg"],
+    visibility = ["//visibility:public"],
+)
+""",
+)
+
+new_local_repository(
+    name = "libpng",
+    path = "/usr",
+    build_file_content = """
+load("@rules_cc//cc:defs.bzl", "cc_library")
+package(features = ["system_include_paths"])
+cc_library(
+    name = "png",
+    hdrs = glob(["include/png*.h", "include/libpng*/*.h"], allow_empty = True),
+    includes = ["include"],
+    linkopts = ["-lpng"],
+    visibility = ["//visibility:public"],
+)
+""",
+)
+
+new_local_repository(
+    name = "lcms2",
+    path = "/usr",
+    build_file_content = """
+load("@rules_cc//cc:defs.bzl", "cc_library")
+package(features = ["system_include_paths"])
+cc_library(
+    name = "lcms2",
+    hdrs = glob(["include/lcms2*.h"], allow_empty = True),
+    includes = ["include"],
+    linkopts = ["-llcms2"],
+    visibility = ["//visibility:public"],
+)
+""",
+)
+
+new_local_repository(
+    name = "openexr",
+    path = "/usr",
+    build_file_content = """
+load("@rules_cc//cc:defs.bzl", "cc_library")
+package(features = ["system_include_paths"])
+cc_library(
+    name = "openexr",
+    hdrs = glob(["include/OpenEXR/*.h", "include/OpenEXR/*.hpp"], allow_empty = True),
+    includes = ["include"],
+    linkopts = ["-lOpenEXR", "-lIlmImf", "-lImath", "-lIex", "-lHalf"],
+    visibility = ["//visibility:public"],
+)
+""",
+)
+
+new_local_repository(
+    name = "exiv2",
+    path = "/usr",
+    build_file_content = """
+load("@rules_cc//cc:defs.bzl", "cc_library")
+package(features = ["system_include_paths"])
+cc_library(
+    name = "exiv2",
+    hdrs = glob(["include/exiv2/*.hpp"], allow_empty = True),
+    includes = ["include"],
+    linkopts = ["-lexiv2"],
+    visibility = ["//visibility:public"],
+)
+""",
+)
+
+
+################################ Other Modules ################################
+new_local_repository(
+    name = "opencv_linux",
+    build_file = "//buildfiles/third_party:opencv_linux.BUILD",
+    path = "/usr/include",
+)
+
+new_local_repository(
+    name = "glibconfig_x86",
+    build_file = "//buildfiles/third_party:glibconfig.BUILD",
+    path = "/usr",
+)
+
+new_local_repository(
+    name = "glibconfig_aarch64",
+    build_file = "//buildfiles/third_party:glibconfig.BUILD",
+    path = "/usr",
+)
+
+new_local_repository(
+    name = "glib",
+    build_file = "//buildfiles/third_party:glib_nobuild.BUILD",
+    path = "/usr",
+)
+
+new_local_repository(
+    name = "json_glib",
+    build_file = "//buildfiles/third_party:json_glib.BUILD",
+    path = "/usr",
+)
+
+new_local_repository(
+    name = "gstreamer",
+    build_file = "//buildfiles/third_party:gstreamer_nobuild.BUILD",
+    path = "/usr",
+)
+
+new_local_repository(
+    name = "libsoup",
+    build_file = "//buildfiles/third_party:libsoup.BUILD",
+    path = "/usr",
+)
