@@ -32,6 +32,9 @@ def python_wheel(
 
     py_wheel(
         name = name,
+        # rules_python would otherwise add its own `<name>.publish`; the one
+        # below, which uploads to the configured server, keeps that name.
+        twine_binary = None,
         author = author,
         author_email = author_email,
         classifiers = classifiers,

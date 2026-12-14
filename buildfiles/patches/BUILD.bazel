@@ -1,0 +1,4 @@
+# Patches MODULE.bazel applies to pinned repositories. Each gives a revision
+# that predates Bazel 9 the rule loads Bazel 9 requires, and multiblend's and
+# enblend's keep their include directories -isystem.
+exports_files(glob(["*.patch"]))

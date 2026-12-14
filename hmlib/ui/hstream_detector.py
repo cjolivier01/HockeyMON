@@ -85,6 +85,7 @@ def _native_config(runner: Path) -> Path:
         else [
             runner.parent.parent / "configs" / "ds_hockey_app_config.yaml",
             Path(str(runner) + ".runfiles") / "kstream" / "configs" / "ds_hockey_app_config.yaml",
+            Path(str(runner) + ".runfiles") / "_main" / "configs" / "ds_hockey_app_config.yaml",
         ]
     )
     for path in candidates:

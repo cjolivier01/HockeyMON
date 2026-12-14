@@ -1,0 +1,14 @@
+diff --git a/BUILD.bazel b/BUILD.bazel
+--- a/BUILD.bazel
++++ b/BUILD.bazel
+@@ -1,6 +1,9 @@
+ # Top-level Bazel build for multiblend
+ 
+-package(default_visibility = ["//visibility:public"])
++load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")
++load("@rules_python//python:defs.bzl", "py_binary")
++
++package(default_visibility = ["//visibility:public"], features = ["system_include_paths"])
+ 
+ licenses(["notice"])  # GPLv3 in repo; see gpl-3.0.txt
+ 

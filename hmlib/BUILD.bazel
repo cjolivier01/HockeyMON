@@ -55,6 +55,7 @@ _SOURCES = glob(
         "**/*.py",
         "**/*.pyi",
     ],
+    allow_empty = True,
     exclude = ["scripts/**"],
 )
 

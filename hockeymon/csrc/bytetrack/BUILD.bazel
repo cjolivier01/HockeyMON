@@ -1,4 +1,4 @@
-load("@rules_cc//cc:defs.bzl", "cc_library")
+load("@rules_cc//cc:defs.bzl", "cc_library", "cc_test")
 
 INCLUDE_PREFIX = "hockeymon/csrc/bytetrack"
 
@@ -22,6 +22,9 @@ cc_library(
         "STrack.h",
         "Utils.h",
     ],
+    # What depends on this target takes its directory as a system include
+    # directory, as it did before Bazel 9 made `includes` plain -I.
+    features = ["system_include_paths"],
     includes = ["."],
     visibility = ["//visibility:public"],
     deps = [
