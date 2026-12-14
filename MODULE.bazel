@@ -194,7 +194,7 @@ conda_repository(
 ################################ HockeyMON Sub-Modules ################################
 git_repository(
     name = "hm-cupano",
-    commit = "1e55684df8ce0cce96bed8e4e4e97c571478dbbf",
+    commit = "a89fe1f596043bd3a4c97e7344c843bb9b5cd8b0",
     remote = "https://github.com/cjolivier01/hm-cupano.git",
 )
 
@@ -204,7 +204,7 @@ local_rocm_repository(
 
 git_repository(
     name = "jetson-utils",
-    commit = "c0754dd37535a50f423a3cb4aa601e36ddf77242",
+    commit = "ee8b2fb976ec60c79e5c9e33dd01e19359587769",
     remote = "https://github.com/cjolivier01/jetson-utils.git",
 )
 
