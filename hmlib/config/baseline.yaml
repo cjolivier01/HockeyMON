@@ -767,6 +767,11 @@ stitching:
     auto_crop: false
   # NONA requires Hugin's automatic alignment pass during stitching calibration.
   run_autooptimizer: true
+  # Who makes a NONA calibration's maps, seam and panorama: native renders them in the
+  # calibration process, hugin runs nona and enblend. Required: there is no compiled-in
+  # default. A view the native renderer declines goes to nona and enblend either way. It
+  # applies to the next calibration or view change and leaves a saved calibration as it is.
+  canvas_renderer: "native"
   max_output_dimension: null
   offsets: null
   dir_name: null
