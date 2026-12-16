@@ -150,7 +150,6 @@ class StitchDataset(PersistCacheMixin, torch.utils.data.IterableDataset):
         dtype: torch.dtype = torch.float,
         verbose: bool = False,
         on_first_stitched_image_callback: Optional[Callable] = None,
-        minimize_blend: bool = True,
         python_blender: bool = True,
         use_cuda_pano_n: bool = False,
         no_cuda_streams: bool = False,
@@ -195,7 +194,6 @@ class StitchDataset(PersistCacheMixin, torch.utils.data.IterableDataset):
         self._xy_pos_1, self._xy_pos_2 = None, None
         self._python_blender = python_blender
         self._use_cuda_pano_n = bool(use_cuda_pano_n)
-        self._minimize_blend = minimize_blend
         self._show_image_components = show_image_components
         self._remapping_stream = None
         # Optional rotation after stitching (degrees, about image center)
@@ -649,7 +647,6 @@ class StitchDataset(PersistCacheMixin, torch.utils.data.IterableDataset):
             python_blender=self._python_blender,
             use_cuda_pano=not self._python_blender,
             use_cuda_pano_n=self._use_cuda_pano_n,
-            minimize_blend=self._minimize_blend,
             blend_mode=blend.mode,
             feather_fraction=blend.feather_fraction,
             levels=blend.levels,

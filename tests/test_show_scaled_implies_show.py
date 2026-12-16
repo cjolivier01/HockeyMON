@@ -117,32 +117,6 @@ def should_not_read_private_stitch_frame_time_when_ignore_private_config(monkeyp
     assert args.stitch_frame_time is None
 
 
-def should_map_minimize_blend_zero_into_config_and_resolved_plugin_param() -> None:
-    from hmlib.config import resolve_global_refs
-    from hmlib.hm_opts import hm_opts
-
-    parser = hm_opts.parser(argparse.ArgumentParser())
-    args = parser.parse_args(["--minimize-blend", "0"])
-
-    game_config = {
-        "stitching": {"minimize_blend": True},
-        "aspen": {
-            "plugins": {
-                "stitching": {
-                    "class": "x.y.Z",
-                    "depends": [],
-                    "params": {"minimize_blend": "GLOBAL.stitching.minimize_blend"},
-                }
-            }
-        },
-    }
-    hm_opts.apply_arg_config_overrides(game_config, args, parser=parser)
-    resolve_global_refs(game_config)
-
-    assert game_config["stitching"]["minimize_blend"] is False
-    assert game_config["aspen"]["plugins"]["stitching"]["params"]["minimize_blend"] is False
-
-
 def should_not_apply_parser_defaults_as_config_overrides() -> None:
     from hmlib.hm_opts import hm_opts
 

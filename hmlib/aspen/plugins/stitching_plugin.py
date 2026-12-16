@@ -98,7 +98,6 @@ class StitchingPlugin(Plugin):
         blend_feather_fraction: float | None = None,
         python_blender: bool = False,
         use_cuda_pano_n: bool = False,
-        minimize_blend: bool = True,
         dtype: str | torch.dtype | None = None,
         max_blend_levels: int | None = None,
         no_cuda_streams: bool = False,
@@ -128,7 +127,6 @@ class StitchingPlugin(Plugin):
         )
         self._python_blender = bool(python_blender)
         self._use_cuda_pano_n = bool(use_cuda_pano_n)
-        self._minimize_blend = bool(minimize_blend)
         self._dtype = _parse_dtype(dtype)
         self._no_cuda_streams = bool(no_cuda_streams)
         self._post_stitch_rotate_degrees = post_stitch_rotate_degrees
@@ -414,7 +412,6 @@ class StitchingPlugin(Plugin):
             python_blender=self._python_blender,
             use_cuda_pano=not self._python_blender,
             use_cuda_pano_n=self._use_cuda_pano_n,
-            minimize_blend=self._minimize_blend,
             max_output_width=self._max_output_width,
             blend_mode=blend.mode,
             feather_fraction=blend.feather_fraction,
@@ -503,7 +500,6 @@ class StitchingPlugin(Plugin):
                 max_blend_levels=self._blend.levels,
                 python_blender=self._python_blender,
                 use_cuda_pano_n=self._use_cuda_pano_n,
-                minimize_blend=self._minimize_blend,
                 dtype=self._dtype,
                 max_output_width=self._max_output_width,
                 left_color_pipeline=self._left_color_pipeline_cfg,

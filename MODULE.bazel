@@ -194,7 +194,7 @@ conda_repository(
 ################################ HockeyMON Sub-Modules ################################
 git_repository(
     name = "hm-cupano",
-    commit = "a89fe1f596043bd3a4c97e7344c843bb9b5cd8b0",
+    commit = "ea68564ea77960e54f5743508f0a42c069ec6065",
     remote = "https://github.com/cjolivier01/hm-cupano.git",
 )
 

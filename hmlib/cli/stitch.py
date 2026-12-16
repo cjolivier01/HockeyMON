@@ -385,38 +385,6 @@ def _apply_single_lowmem_gpu_overrides(
             set_nested_value(aspen_cfg_all, "aspen.plugins.stitching.params.max_blend_levels", 5)
 
     if (
-        "minimize_blend" not in explicit
-        and "no_minimize_blend" not in explicit
-        and not _config_override_was_explicit(args, "stitching.minimize_blend")
-        and not _plugin_config_override_was_explicit(
-            args,
-            "aspen.plugins.stitching.params.minimize_blend",
-            "stitching.minimize_blend",
-        )
-    ):
-        can_override_minimize_blend = (
-            not _game_or_private_config_was_explicit(args, "stitching.minimize_blend")
-            and not _game_or_private_plugin_config_was_explicit(
-                args,
-                "aspen.plugins.stitching.params.minimize_blend",
-                "stitching.minimize_blend",
-            )
-            and _config_value_is_default_or_missing(
-                aspen_cfg_all, baseline_config, "stitching.minimize_blend"
-            )
-            and _plugin_value_follows_source_or_missing(
-                aspen_cfg_all,
-                "aspen.plugins.stitching.params.minimize_blend",
-                "stitching.minimize_blend",
-            )
-        )
-        if can_override_minimize_blend:
-            args.minimize_blend = 1
-            args.no_minimize_blend = False
-            set_nested_value(aspen_cfg_all, "stitching.minimize_blend", True)
-            set_nested_value(aspen_cfg_all, "aspen.plugins.stitching.params.minimize_blend", True)
-
-    if (
         "output_width" not in explicit
         and "output_height" not in explicit
         and not _config_override_was_explicit(
@@ -576,7 +544,6 @@ def stitch_videos(
     start_frame_time: str | None = None,
     stitch_frame_time: str | None = None,
     force: bool | None = False,
-    minimize_blend: bool = True,
     python_blender: bool = False,
     configure_only: bool = False,
     lowmem: bool = False,
@@ -743,7 +710,6 @@ def stitch_videos(
         blend_feather_fraction = preferred_arg(
             stitch_cfg.get("blend_feather_fraction"), blend_feather_fraction
         )
-        minimize_blend = bool(stitch_cfg.get("minimize_blend", minimize_blend))
         python_blender = bool(stitch_cfg.get("python_blender", python_blender))
         dtype = _resolve_stitch_tensor_dtype(dtype, stitch_cfg)
         post_stitch_rotate_degrees = stitch_cfg.get(
@@ -911,7 +877,6 @@ def stitch_videos(
                 blend_feather_fraction=blend_feather_fraction,
                 remapping_device=remapping_device,
                 dtype=dtype,
-                minimize_blend=preferred_arg(getattr(args, "minimize_blend", None), minimize_blend),
                 python_blender=python_blender,
                 post_stitch_rotate_degrees=post_stitch_rotate_degrees,
                 profiler=profiler,
@@ -1349,7 +1314,6 @@ def _main(args) -> None:
             encoder_device=encoder_device,
             dtype=HalfFloatType if args.fp16 else torch.float,
             force=args.force,
-            minimize_blend=not args.no_minimize_blend,
             python_blender=args.python_blender,
             max_control_points=args.max_control_points,
             configure_only=args.configure_only,

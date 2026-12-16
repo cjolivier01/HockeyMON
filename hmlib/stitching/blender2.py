@@ -17,7 +17,7 @@ import cv2
 import numpy as np
 import torch
 
-from hmlib.hm_opts import copy_opts, hm_opts, preferred_arg
+from hmlib.hm_opts import copy_opts, hm_opts
 from hmlib.orientation import configure_game_videos
 from hmlib.stitching.artifact_validation import (
     load_owner_seam_mask,
@@ -59,7 +59,6 @@ from hmlib.utils.progress_bar import convert_hms_to_seconds
 from hmlib.video.ffmpeg import BasicVideoInfo
 from hmlib.video.video_out import VideoOutput
 from hmlib.video.video_stream import VideoStreamReader, VideoStreamWriter
-from hmlib.vis.pt_visualization import draw_box
 
 ROOT_DIR = os.getcwd()
 
@@ -107,11 +106,6 @@ def make_parser():
         "--python",
         action="store_true",
         help="Python blending path",
-    )
-    parser.add_argument(
-        "--draw",
-        action="store_true",
-        help="Draw boxes",
     )
     return parser
 
@@ -464,34 +458,6 @@ def get_dims_for_output_video(height: int, width: int, max_width: int, allow_res
     return int(height), int(width)
 
 
-def my_draw_box(
-    image: torch.Tensor,
-    x1: int | None,
-    y1: int | None,
-    x2: int | None,
-    y2: int | None,
-    color: Tuple[int, int, int],
-    thickness: int = 4,
-) -> torch.Tensor:
-    """Thin wrapper around :func:`draw_box` that tolerates None bounds."""
-    if x1 is None:
-        x1 = 0
-    if y1 is None:
-        y1 = 0
-    w, h = image_width(image), image_height(image)
-    if x2 is None:
-        x2 = w - 1
-    elif x2 == w:
-        x2 -= 1
-    if y2 is None:
-        y2 = h - 1
-    elif y2 == h:
-        y2 -= 1
-    return draw_box(
-        image=image, tlbr=[int(x1), int(y1), int(x2), int(y2)], color=color, thickness=thickness
-    )
-
-
 @dataclass
 class Point:
     x: int
@@ -538,16 +504,12 @@ class SmartRemapperBlender(torch.nn.Module):
         self,
         remapper_1: ImageRemapper,
         remapper_2: ImageRemapper,
-        minimize_blend: bool,
         use_python_blender: bool,
         blend_levels: int,
         dtype: torch.dtype,
-        overlap_pad: int,
-        draw: bool,
         blend_mode: str,
         seam_tensor: torch.Tensor,
         device: torch.device,
-        add_alpha_channel: bool = False,
     ) -> None:
         """Compose remapping of two images and blending into a single module."""
         super().__init__()
@@ -561,66 +523,16 @@ class SmartRemapperBlender(torch.nn.Module):
             xy_pos_2=[self._remapper_2.xpos, self._remapper_2.ypos],
         )
         self._dtype = dtype
-        self._overlap_pad = overlap_pad
-        self._draw = draw
-        self._add_alpha_channel = add_alpha_channel
-        self._minimize_blend = minimize_blend
         self._blend_levels = blend_levels
-        self._padded_blended_tlbr = None
         self._blend_mode = blend_mode
         self._device = device
-        self._overlapping_width = None
-        self._empty_image_pixel_value: int = 0
-        if self._minimize_blend:
-            width_1 = self._remapper_1.width
-            x2 = self._canvas_info.positions[1].x
-            max_valid_pad_canvas = max(0, self._canvas_info.width - width_1)
-            max_valid_pad_left = max(0, width_1 - x2)
-            effective_pad = min(self._overlap_pad, x2, max_valid_pad_canvas, max_valid_pad_left)
-            if effective_pad != self._overlap_pad:
-                self._overlap_pad = int(effective_pad)
         if seam_tensor is not None:
             self.register_buffer("_seam_tensor", self.convert_mask_tensor(seam_tensor))
         else:
             self._seam_tensor = None
-        self._xor_mask_tensor = None
-        # if xor_mask_tensor is not None:
-        #     self.register_buffer(
-        #         "_xor_mask_tensor",
-        #         self.convert_mask_tensor(xor_mask_tensor if xor_mask_tensor is not None else None),
-        #     )
-        # else:
-        #     self._xor_mask_tensor = None
         self._init()
 
     def _init(self) -> None:
-        if self._minimize_blend:
-            self._x1, self._y1, self._x2, self._y2 = (
-                self._canvas_info.positions[0].x,
-                self._canvas_info.positions[0].y,
-                self._canvas_info.positions[1].x,
-                self._canvas_info.positions[1].y,
-            )
-
-            self._remapper_1.xpos = self._x1
-            self._remapper_2.xpos = self._x1 + self._overlap_pad  # start overlapping right away
-            width_1 = self._remapper_1.width
-            self._overlapping_width = width_1 - self._x2
-            assert width_1 > self._x2
-            # seam tensor box (box we'll be blending)
-            self._padded_blended_tlbr = [
-                self._x2 - self._overlap_pad,  # x1
-                max(0, min(self._y1, self._y2) - self._overlap_pad),  # y1
-                width_1 + self._overlap_pad,  # x2
-                min(
-                    self._canvas_info.height,
-                    max(self._y1 + self._remapper_1.height, self._y2 + self._remapper_2.height)
-                    + self._overlap_pad,
-                ),  # y2
-            ]
-            assert self._x2 - self._overlap_pad >= 0
-            assert width_1 + self._overlap_pad <= self._canvas_info.width
-
         if not self._use_python_blender:
             # assert False  # Not interested in this path atm
             self._blender = ImageBlender(
@@ -634,7 +546,6 @@ class SmartRemapperBlender(torch.nn.Module):
                 seam=self._seam_tensor,
                 lazy_init=True,
                 interpolation="bilinear",
-                # add_alpha_channel=self._add_alpha_channel,
             )
             self._blender.to(self._device)
         else:
@@ -655,11 +566,7 @@ class SmartRemapperBlender(torch.nn.Module):
                     ),
                 ],
                 seam_mask=self._seam_tensor.contiguous().to(self._device),
-                xor_mask=(
-                    self._xor_mask_tensor.contiguous().to(self._device)
-                    if self._xor_mask_tensor is not None
-                    else None
-                ),
+                xor_mask=None,
                 laplacian_blend=self._blend_mode == "laplacian",
                 max_levels=self._blend_levels,
                 dtype=self._dtype,
@@ -694,90 +601,11 @@ class SmartRemapperBlender(torch.nn.Module):
 
         assert image_width(mask) == self._canvas_info.width
         assert image_height(mask) == self._canvas_info.height
-        if not self._minimize_blend:
-            return mask
-        return mask[
-            ...,
-            self._canvas_info.positions[1].x
-            - self._overlap_pad : self._remapper_1.width
-            + self._overlap_pad,
-        ]
-
-    def draw(self, image: torch.Tensor) -> torch.Tensor:
-        # left box
-        image = my_draw_box(
-            image,
-            x1=None,
-            y1=self._y1,
-            x2=self._x2 + self._overlap_pad - 1,
-            y2=self._remapper_1.height + self._y1 - 1,
-            color=(255, 255, 0),
-        )
-        # right box
-        image = my_draw_box(
-            image,
-            x1=self._x2 + self._overlapping_width - self._overlap_pad,
-            y1=self._y2,
-            x2=None,
-            y2=self._remapper_2.height + self._y2 - 1,
-            color=(0, 255, 255),
-        )
-        # Blended box
-        image = my_draw_box(
-            image,
-            *self._padded_blended_tlbr,
-            color=(255, 0, 0),
-        )
-        return image
+        return mask
 
     def forward(
         self, remapped_image_1: torch.Tensor, remapped_image_2: torch.Tensor
     ) -> torch.Tensor:
-
-        # show_image("seam", self._seam_tensor, wait=False, enable_resizing=0.1)
-        # show_image("xor", self._xor_mask_tensor, wait=False, enable_resizing=0.1)
-        # print(torch.unique(self._xor_mask_tensor))
-
-        alpha_mask_1 = self._remapper_1.unmapped_mask
-        alpha_mask_2 = self._remapper_2.unmapped_mask
-
-        # show_image("alpha_mask_1", alpha_mask_1, wait=False, scale=0.2)
-
-        if self._minimize_blend:
-            # assert image_width(remapped_image_1) == self._remapper_1.width  # sanity
-            canvas = (
-                torch.zeros(
-                    size=(
-                        remapped_image_1.shape[0],
-                        remapped_image_1.shape[1],
-                        self._canvas_info.height,
-                        self._canvas_info.width,
-                    ),
-                    dtype=remapped_image_1.dtype,
-                    device=remapped_image_1.device,
-                )
-                + self._empty_image_pixel_value
-            )
-            partial_1 = remapped_image_1[:, :, :, : self._x2 + self._overlap_pad]
-            partial_2 = remapped_image_2[:, :, :, self._overlapping_width - self._overlap_pad :]
-
-            assert remapped_image_1.shape[-2:] == alpha_mask_1.shape
-            remapped_image_1 = remapped_image_1[
-                :, :, :, self._x2 - self._overlap_pad :
-            ]  # self._remapper_1.width
-            alpha_mask_1 = alpha_mask_1[
-                :,
-                self._x2 - self._overlap_pad :,
-                # self._remapper_1.width
-            ]
-            assert remapped_image_1.shape[-2:] == alpha_mask_1.shape
-
-            assert remapped_image_2.shape[-2:] == alpha_mask_2.shape
-            remapped_image_2 = remapped_image_2[
-                :, :, :, : self._overlapping_width + self._overlap_pad
-            ]
-            alpha_mask_2 = alpha_mask_2[:, : self._overlapping_width + self._overlap_pad]
-            assert remapped_image_2.shape[-2:] == alpha_mask_2.shape
         fwd_args = OrderedDict(
             image_1=remapped_image_1.to(self._dtype, non_blocking=True),
             image_2=remapped_image_2.to(self._dtype, non_blocking=True),
@@ -785,8 +613,8 @@ class SmartRemapperBlender(torch.nn.Module):
         if self._use_python_blender:
             fwd_args.update(
                 OrderedDict(
-                    alpha_mask_1=alpha_mask_1,
-                    alpha_mask_2=alpha_mask_2,
+                    alpha_mask_1=self._remapper_1.unmapped_mask,
+                    alpha_mask_2=self._remapper_2.unmapped_mask,
                 )
             )
         else:
@@ -797,40 +625,7 @@ class SmartRemapperBlender(torch.nn.Module):
                 )
             )
 
-        blended_img = self._blender.forward(**fwd_args)
-
-        if self._minimize_blend:
-            canvas[
-                :,
-                :,
-                :,
-                self._x2
-                - self._overlap_pad : self._x2
-                + self._overlapping_width
-                + self._overlap_pad,
-            ] = blended_img.clamp(min=0, max=255).to(dtype=canvas.dtype, non_blocking=True)
-            canvas[
-                :, :, self._y1 : self._remapper_1.height + self._y1, : self._x2 + self._overlap_pad
-            ] = partial_1
-            canvas[
-                :,
-                :,
-                self._y2 : self._remapper_2.height + self._y2,
-                self._x2 + self._overlapping_width - self._overlap_pad :,
-            ] = partial_2
-            blended = canvas
-            if self._draw:
-                blended = self.draw(blended)
-        else:
-            blended = blended_img
-
-        return blended
-
-
-@dataclass
-class StitchImageInfo:
-    image: torch.Tensor
-    xy_pos: Tuple[int, int]
+        return self._blender.forward(**fwd_args)
 
 
 class ImageStitcher(torch.nn.Module):
@@ -842,10 +637,7 @@ class ImageStitcher(torch.nn.Module):
         blender_config: BlenderConfig,
         dtype: torch.dtype,
         channels: int = 3,
-        minimize_blend: bool = True,
-        overlap_pad: int = None,
         use_python_blender: bool = False,
-        draw: bool = False,
         **kwargs,
     ) -> None:
         super().__init__(**kwargs)
@@ -854,9 +646,6 @@ class ImageStitcher(torch.nn.Module):
         self._blender_config = blender_config
         self._dtype = dtype
         self._device = device
-
-        if overlap_pad is None:
-            overlap_pad = calculate_required_blend_overlap(blender_config.levels)
 
         self._remapper_1 = ImageRemapper(
             remap_info=remap_image_info[0],
@@ -882,10 +671,7 @@ class ImageStitcher(torch.nn.Module):
             remapper_1=self._remapper_1,
             remapper_2=self._remapper_2,
             dtype=self._dtype,
-            minimize_blend=minimize_blend,
             blend_levels=blender_config.levels,
-            overlap_pad=overlap_pad,
-            draw=draw,
             use_python_blender=use_python_blender,
             blend_mode=blender_config.mode,
             seam_tensor=self._blender_config.seam,
@@ -910,34 +696,6 @@ def get_mapping(dir_name: str, basename: str):
     return xpos, ypos, col_map, row_map
 
 
-def calculate_required_blend_overlap(blend_levels: int) -> int:
-    """
-    Calculate how much overlap we need for the given width of a
-    remapped image (after remapping) and the number of levels
-    that we intend to blend.
-    The idea is that a pixel in the smallest pyramid image should
-    be the padding amount when it is scaled up to the original image
-
-    i.e.
-
-       XXXXXXXX
-    1: XXXXXXXX
-       XXXXXXXX
-
-       XXXX
-    2: XXXX
-       XXXX
-
-    3: XX
-       XX
-
-    One pixel X in the third (2x2) imge represents 4 pixels in the original image
-
-    Then, maybe we adjust it a little...
-    """
-    return 2**blend_levels * 2
-
-
 def create_stitcher(
     dir_name: str,
     batch_size: int,
@@ -947,7 +705,6 @@ def create_stitcher(
     right_image_size_wh: Tuple[int, int],
     input_image_sizes_wh: Optional[List[Tuple[int, int]]] = None,
     python_blender: bool = True,
-    minimize_blend: bool = True,
     max_output_width: Optional[int] = None,
     mapping_basename_1: str = "mapping_0000",
     mapping_basename_2: str = "mapping_0001",
@@ -956,7 +713,6 @@ def create_stitcher(
     feather_fraction: float = DEFAULT_FEATHER_FRACTION,
     interpolation: str = "bilinear",
     levels: int = 11,
-    draw: bool = False,
     use_cuda_pano: bool = True,
     use_cuda_pano_n: bool = False,
 ):
@@ -1004,7 +760,6 @@ def create_stitcher(
                         levels,
                         size1,
                         size2,
-                        minimize_blend=minimize_blend,
                         max_output_width=max_output_width_i,
                         blend_mode=blend.mode,
                         feather_fraction=blend.feather_fraction,
@@ -1016,7 +771,6 @@ def create_stitcher(
                         levels,
                         size1,
                         size2,
-                        minimize_blend=minimize_blend,
                         max_output_width=max_output_width_i,
                         blend_mode=blend.mode,
                         feather_fraction=blend.feather_fraction,
@@ -1034,7 +788,6 @@ def create_stitcher(
                     batch_size,
                     levels,
                     input_sizes,
-                    minimize_blend=minimize_blend,
                     quiet=False,
                     blend_mode=blend.mode,
                     feather_fraction=blend.feather_fraction,
@@ -1045,7 +798,6 @@ def create_stitcher(
                     batch_size,
                     levels,
                     input_sizes,
-                    minimize_blend=minimize_blend,
                     quiet=False,
                     blend_mode=blend.mode,
                     feather_fraction=blend.feather_fraction,
@@ -1091,8 +843,6 @@ def create_stitcher(
             blender_config=blender_config,
             dtype=dtype,
             use_python_blender=python_blender,
-            minimize_blend=minimize_blend,
-            draw=draw,
         )
         if device is not None:
             stitcher = stitcher.to(device=device)
@@ -1156,9 +906,6 @@ def blend_video(
     blend_mode: str = "laplacian",
     feather_fraction: Optional[float] = None,
     queue_size: int = 1,
-    minimize_blend: bool = True,
-    overlap_pad: int = 120,
-    draw: bool = False,
     use_cuda_pano: bool = False,
 ) -> None:
     """Blend two camera videos into a stitched panorama video.
@@ -1181,9 +928,6 @@ def blend_video(
     @param blend_mode: Seam blend mode (see :mod:`hmlib.stitching.blend`).
     @param feather_fraction: Alpha crossfade width; None uses the shared default.
     @param queue_size: VideoOutput queue size.
-    @param minimize_blend: If True, restrict blending to overlap region.
-    @param overlap_pad: Padding in pixels around seam overlap.
-    @param draw: If True, draw debug boxes over blends.
     @param use_cuda_pano: If True, use CUDA panorama stitcher instead of Python.
     """
     if "/" not in video_file_1:
@@ -1221,7 +965,6 @@ def blend_video(
                 blend.levels,
                 size1,
                 size2,
-                minimize_blend,
                 blend_mode=blend.mode,
                 feather_fraction=blend.feather_fraction,
             )
@@ -1233,12 +976,10 @@ def blend_video(
             batch_size=batch_size,
             left_image_size_wh=(vidinfo_1.width, vidinfo_1.height),
             right_image_size_wh=(vidinfo_2.width, vidinfo_2.height),
-            minimize_blend=minimize_blend,
             device=device,
             dtype=dtype,
             blend_mode=blend.mode,
             feather_fraction=blend.feather_fraction,
-            draw=draw,
             levels=blend.levels,
             use_cuda_pano=use_cuda_pano,
         )
@@ -1449,8 +1190,6 @@ def main(args):
             queue_size=args.queue_size,
             device=fast_gpu,
             dtype=HalfFloatType if args.fp16 else torch.float,
-            draw=args.draw,
-            minimize_blend=preferred_arg(args.minimize_blend, True),
             blend_mode=args.blend_mode,
             feather_fraction=args.blend_feather_fraction,
             use_cuda_pano=not args.python_blender,

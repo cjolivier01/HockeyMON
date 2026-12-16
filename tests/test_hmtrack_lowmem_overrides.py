@@ -25,7 +25,6 @@ def _make_cfg():
         "stitching": {
             "dtype": "float32",
             "max_blend_levels": 11,
-            "minimize_blend": False,
             "max_output_width": None,
             "cache_rotation_grid": True,
         },
@@ -42,7 +41,6 @@ def _make_cfg():
                     "params": {
                         "dtype": "GLOBAL.stitching.dtype",
                         "max_blend_levels": "GLOBAL.stitching.max_blend_levels",
-                        "minimize_blend": "GLOBAL.stitching.minimize_blend",
                         "max_output_width": "GLOBAL.stitching.max_output_width",
                         "cache_rotation_grid": "GLOBAL.stitching.cache_rotation_grid",
                     }
@@ -64,8 +62,6 @@ def _make_args(**overrides):
         fp16_stitch=False,
         output_width=None,
         max_blend_levels=11,
-        minimize_blend=0,
-        no_minimize_blend=False,
         cache_size=4,
         aspen_max_concurrent=None,
         game_id=None,
@@ -87,7 +83,6 @@ def should_apply_lowmem_hmtrack_runtime_overrides_without_marking_args_explicit(
     assert args.fp16_stitch is True
     assert cfg["stitching"]["dtype"] == "float16"
     assert cfg["stitching"]["max_blend_levels"] == 5
-    assert cfg["stitching"]["minimize_blend"] is True
     assert cfg["stitching"]["max_output_width"] == 1920
     assert cfg["stitching"]["cache_rotation_grid"] is False
     assert cfg["video_out"]["output_width"] == 1920
@@ -164,7 +159,6 @@ def should_respect_game_or_private_config_opt_outs_for_lowmem_hmtrack_overrides(
                         "params": {
                             "dtype": "float32",
                             "max_blend_levels": 11,
-                            "minimize_blend": False,
                         }
                     }
                 }
@@ -195,7 +189,6 @@ def should_respect_game_or_private_config_opt_outs_for_lowmem_hmtrack_overrides(
     assert args.fp16_stitch is False
     assert cfg["stitching"]["dtype"] == "float32"
     assert cfg["stitching"]["max_blend_levels"] == 11
-    assert cfg["stitching"]["minimize_blend"] is False
     assert cfg["video_out"]["output_width"] == "auto"
 
 
@@ -213,7 +206,6 @@ def should_ignore_global_plugin_wiring_in_game_or_private_config_when_applying_l
                         "params": {
                             "dtype": "GLOBAL.stitching.dtype",
                             "max_blend_levels": "GLOBAL.stitching.max_blend_levels",
-                            "minimize_blend": "GLOBAL.stitching.minimize_blend",
                         }
                     }
                 }
