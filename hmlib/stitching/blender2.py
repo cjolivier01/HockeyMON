@@ -11,7 +11,7 @@ import traceback
 from collections import OrderedDict
 from dataclasses import dataclass
 from pathlib import Path
-from typing import List, Optional, Tuple, Union
+from typing import List, Optional, Tuple
 
 import cv2
 import numpy as np
@@ -459,14 +459,7 @@ def get_dims_for_output_video(height: int, width: int, max_width: int, allow_res
 
 
 @dataclass
-class Point:
-    x: int
-    y: int
-
-
-@dataclass
 class CanvasInfo:
-    positions: Union[List[Point], None] = None
     width: int = 0
     height: int = 0
 
@@ -474,28 +467,15 @@ class CanvasInfo:
 def get_canvas_info(
     size_1: List[int], xy_pos_1: List[int], size_2: List[int], xy_pos_2: List[int]
 ) -> CanvasInfo:
-    """Return canvas dimensions and remapped positions for two images."""
+    """Return the canvas dimensions after translating both images to a common origin."""
     h1, w1 = size_1[-2:]
     h2, w2 = size_2[-2:]
     x1, y1 = xy_pos_1
     x2, y2 = xy_pos_2
     assert x1 >= 0 and x2 >= 0 and y1 >= 0 and y2 >= 0
-    if x1 <= x2:
-        x2 -= x1
-        x1 = 0
-    else:
-        x1 -= x2
-        x2 = 0
-    if y1 <= y2:
-        y2 -= y1
-        y1 = 0
-    else:
-        y1 -= y2
-        y2 = 0
-    canvas_w = max(x1 + w1, x2 + w2)
-    canvas_h = max(y1 + h1, y2 + h2)
     return CanvasInfo(
-        positions=[Point(x=x1, y=y1), Point(x=x2, y=y2)], width=canvas_w, height=canvas_h
+        width=max(x1 + w1, x2 + w2) - min(x1, x2),
+        height=max(y1 + h1, y2 + h2) - min(y1, y2),
     )
 
 
