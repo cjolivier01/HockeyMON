@@ -1566,13 +1566,6 @@ class hm_opts:
             help="Video directory to find 'left.mp4' and 'right.mp4'",
         )
         parser.add_argument(
-            "--minimize-blend",
-            type=int,
-            default=None,
-            choices=[0, 1],
-            help="Minimize blending compute to only blend (mostly) overlapping portions of frames",
-        )
-        parser.add_argument(
             "--blend-mode",
             "--blend_mode",
             default="laplacian",
@@ -1606,11 +1599,6 @@ class hm_opts:
             "--save-stitched",
             action="store_true",
             help="Don't save the output video",
-        )
-        parser.add_argument(
-            "--no-minimize-blend",
-            action="store_true",
-            help="Don't minimize blending to the overlapped portions",
         )
         parser.add_argument(
             "--python-blender",
@@ -1944,8 +1932,6 @@ class hm_opts:
             ("max_output_dimension", "stitching.max_output_dimension"),
             ("max_blend_levels", "stitching.max_blend_levels"),
             ("python_blender", "stitching.python_blender"),
-            ("no_minimize_blend", "stitching.minimize_blend"),
-            ("minimize_blend", "stitching.minimize_blend"),
             ("no_cuda_streams", "stitching.no_cuda_streams"),
             ("stitch_rotate_degrees", "stitching.post_stitch_rotate_degrees"),
             ("stitch_frame_time", "stitching.stitch_frame_time"),
@@ -2014,8 +2000,6 @@ class hm_opts:
         "aspen_stitching": bool,
         "blend_feather_fraction": normalize_feather_fraction,
         "python_blender": bool,
-        "no_minimize_blend": {True: False},
-        "minimize_blend": bool,
         "no_cuda_streams": bool,
         "fp16_stitch": {True: "float16"},
         "skip_final_video_save": {True: True},
@@ -2108,7 +2092,6 @@ class hm_opts:
         "debug": lambda value: 1 if bool(value) else None,
         "fp16_stitch": lambda value: None if value is None else str(value).lower() == "float16",
         "no_crop": lambda value: None if value is None else not bool(value),
-        "no_minimize_blend": lambda value: None if value is None else not bool(value),
         "no_plot_tracking_circles": lambda value: None if value is None else not bool(value),
         "plot_tracking": lambda values: any(bool(v) for v in values or []),
     }

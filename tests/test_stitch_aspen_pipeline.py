@@ -413,7 +413,6 @@ def should_apply_lowmem_stitch_runtime_overrides_without_marking_args_explicit()
         "stitching": {
             "dtype": "float32",
             "max_blend_levels": 11,
-            "minimize_blend": False,
             "max_output_width": None,
             "cache_rotation_grid": True,
         },
@@ -430,7 +429,6 @@ def should_apply_lowmem_stitch_runtime_overrides_without_marking_args_explicit()
                     "params": {
                         "dtype": "GLOBAL.stitching.dtype",
                         "max_blend_levels": "GLOBAL.stitching.max_blend_levels",
-                        "minimize_blend": "GLOBAL.stitching.minimize_blend",
                         "max_output_width": "GLOBAL.stitching.max_output_width",
                         "cache_rotation_grid": "GLOBAL.stitching.cache_rotation_grid",
                     }
@@ -451,8 +449,6 @@ def should_apply_lowmem_stitch_runtime_overrides_without_marking_args_explicit()
         fp16_stitch=False,
         output_width=None,
         max_blend_levels=11,
-        minimize_blend=0,
-        no_minimize_blend=False,
         aspen_max_concurrent=None,
         game_id=None,
         ignore_private_config=False,
@@ -465,7 +461,6 @@ def should_apply_lowmem_stitch_runtime_overrides_without_marking_args_explicit()
     assert args.fp16_stitch is True
     assert cfg["stitching"]["dtype"] == "float16"
     assert cfg["stitching"]["max_blend_levels"] == 5
-    assert cfg["stitching"]["minimize_blend"] is True
     assert cfg["stitching"]["max_output_width"] == 1920
     assert cfg["stitching"]["cache_rotation_grid"] is False
     assert cfg["video_out"]["output_width"] == 1920
@@ -481,7 +476,6 @@ def should_respect_config_override_opt_outs_for_lowmem_stitch_overrides():
         "stitching": {
             "dtype": "float32",
             "max_blend_levels": 11,
-            "minimize_blend": False,
             "max_output_width": None,
             "cache_rotation_grid": True,
         },
@@ -498,7 +492,6 @@ def should_respect_config_override_opt_outs_for_lowmem_stitch_overrides():
                     "params": {
                         "dtype": "GLOBAL.stitching.dtype",
                         "max_blend_levels": "GLOBAL.stitching.max_blend_levels",
-                        "minimize_blend": "GLOBAL.stitching.minimize_blend",
                         "max_output_width": "GLOBAL.stitching.max_output_width",
                         "cache_rotation_grid": "GLOBAL.stitching.cache_rotation_grid",
                     }
@@ -524,8 +517,6 @@ def should_respect_config_override_opt_outs_for_lowmem_stitch_overrides():
         fp16_stitch=False,
         output_width=None,
         max_blend_levels=11,
-        minimize_blend=0,
-        no_minimize_blend=False,
         aspen_max_concurrent=None,
         game_id=None,
         ignore_private_config=False,
@@ -546,7 +537,6 @@ def should_respect_plugin_config_override_opt_outs_for_lowmem_stitch_overrides()
         "stitching": {
             "dtype": "float32",
             "max_blend_levels": 11,
-            "minimize_blend": False,
             "max_output_width": None,
         },
         "video_out": {
@@ -559,7 +549,6 @@ def should_respect_plugin_config_override_opt_outs_for_lowmem_stitch_overrides()
                     "params": {
                         "dtype": "float32",
                         "max_blend_levels": 11,
-                        "minimize_blend": False,
                         "max_output_width": None,
                     }
                 },
@@ -582,8 +571,6 @@ def should_respect_plugin_config_override_opt_outs_for_lowmem_stitch_overrides()
         fp16_stitch=False,
         output_width=None,
         max_blend_levels=11,
-        minimize_blend=0,
-        no_minimize_blend=False,
         game_id=None,
         ignore_private_config=False,
     )
@@ -602,7 +589,6 @@ def should_ignore_global_plugin_config_overrides_when_applying_lowmem_stitch_ove
         "stitching": {
             "dtype": "float32",
             "max_blend_levels": 11,
-            "minimize_blend": False,
             "max_output_width": None,
         },
         "video_out": {
@@ -615,7 +601,6 @@ def should_ignore_global_plugin_config_overrides_when_applying_lowmem_stitch_ove
                     "params": {
                         "dtype": "GLOBAL.stitching.dtype",
                         "max_blend_levels": "GLOBAL.stitching.max_blend_levels",
-                        "minimize_blend": "GLOBAL.stitching.minimize_blend",
                         "max_output_width": "GLOBAL.stitching.max_output_width",
                     }
                 },
@@ -638,8 +623,6 @@ def should_ignore_global_plugin_config_overrides_when_applying_lowmem_stitch_ove
         fp16_stitch=False,
         output_width=None,
         max_blend_levels=11,
-        minimize_blend=0,
-        no_minimize_blend=False,
         game_id=None,
         ignore_private_config=False,
     )
@@ -682,7 +665,6 @@ def should_respect_game_or_private_config_opt_outs_for_lowmem_stitch_overrides(m
         "stitching": {
             "dtype": "float32",
             "max_blend_levels": 11,
-            "minimize_blend": False,
             "max_output_width": None,
         },
         "video_out": {
@@ -695,7 +677,6 @@ def should_respect_game_or_private_config_opt_outs_for_lowmem_stitch_overrides(m
                     "params": {
                         "dtype": "GLOBAL.stitching.dtype",
                         "max_blend_levels": "GLOBAL.stitching.max_blend_levels",
-                        "minimize_blend": "GLOBAL.stitching.minimize_blend",
                         "max_output_width": "GLOBAL.stitching.max_output_width",
                     }
                 },
@@ -718,7 +699,6 @@ def should_respect_game_or_private_config_opt_outs_for_lowmem_stitch_overrides(m
                         "params": {
                             "dtype": "float32",
                             "max_blend_levels": 11,
-                            "minimize_blend": False,
                         }
                     }
                 }
@@ -751,8 +731,6 @@ def should_respect_game_or_private_config_opt_outs_for_lowmem_stitch_overrides(m
         fp16_stitch=False,
         output_width=None,
         max_blend_levels=11,
-        minimize_blend=0,
-        no_minimize_blend=False,
         game_id="test-game",
         ignore_private_config=False,
     )
@@ -762,7 +740,6 @@ def should_respect_game_or_private_config_opt_outs_for_lowmem_stitch_overrides(m
     assert use_half_dtype is False
     assert cfg["stitching"]["dtype"] == "float32"
     assert cfg["stitching"]["max_blend_levels"] == 11
-    assert cfg["stitching"]["minimize_blend"] is False
     assert cfg["stitching"]["max_output_width"] is None
     assert cfg["video_out"]["output_width"] == "auto"
     assert cfg["aspen"]["plugins"]["stitching"]["params"]["dtype"] == "GLOBAL.stitching.dtype"
@@ -779,7 +756,6 @@ def should_ignore_global_plugin_wiring_in_game_or_private_config_when_applying_l
         "stitching": {
             "dtype": "float32",
             "max_blend_levels": 11,
-            "minimize_blend": False,
             "max_output_width": None,
         },
         "video_out": {
@@ -792,7 +768,6 @@ def should_ignore_global_plugin_wiring_in_game_or_private_config_when_applying_l
                     "params": {
                         "dtype": "GLOBAL.stitching.dtype",
                         "max_blend_levels": "GLOBAL.stitching.max_blend_levels",
-                        "minimize_blend": "GLOBAL.stitching.minimize_blend",
                         "max_output_width": "GLOBAL.stitching.max_output_width",
                     }
                 },
@@ -815,7 +790,6 @@ def should_ignore_global_plugin_wiring_in_game_or_private_config_when_applying_l
                         "params": {
                             "dtype": "GLOBAL.stitching.dtype",
                             "max_blend_levels": "GLOBAL.stitching.max_blend_levels",
-                            "minimize_blend": "GLOBAL.stitching.minimize_blend",
                         }
                     }
                 }
@@ -848,8 +822,6 @@ def should_ignore_global_plugin_wiring_in_game_or_private_config_when_applying_l
         fp16_stitch=False,
         output_width=None,
         max_blend_levels=11,
-        minimize_blend=0,
-        no_minimize_blend=False,
         game_id="test-game",
         ignore_private_config=False,
     )

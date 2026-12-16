@@ -21,7 +21,6 @@ set(
   csrc/pytorch/image_blend.cpp
   csrc/pytorch/image_stitch.cpp
   csrc/pytorch/image_utils.cpp
-  csrc/pytorch/smart_image_stitch.cpp
   csrc/stitcher/HomographyMaps.cpp
 )
 

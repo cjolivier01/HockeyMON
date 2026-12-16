@@ -25,18 +25,6 @@ struct RemapImageInfo {
   std::size_t pad_value{0};
 };
 
-struct ImageStitcherConfig {
-  std::size_t batch_size{1};
-  std::vector<RemapImageInfo> remap_image_info;
-  ImageBlender::Mode blender_mode{ImageBlender::Mode::Laplacian};
-  bool half{false};
-  std::size_t levels{6};
-  at::Tensor seam;
-  at::Tensor xor_map;
-  bool lazy_init{false};
-  std::optional<std::string> interpolation{std::nullopt};
-};
-
 struct StitchImageInfo {
   at::Tensor image;
   std::vector<int> xy_pos;

@@ -538,37 +538,6 @@ def _apply_single_lowmem_gpu_overrides(
             set_nested_value(game_config, "aspen.plugins.stitching.params.max_blend_levels", 5)
 
     if (
-        "minimize_blend" not in explicit_arg_names
-        and "no_minimize_blend" not in explicit_arg_names
-        and not _config_override_was_explicit(args, "stitching.minimize_blend")
-        and not _plugin_config_override_was_explicit(
-            args,
-            "aspen.plugins.stitching.params.minimize_blend",
-            "stitching.minimize_blend",
-        )
-    ):
-        can_override_minimize_blend = (
-            not _game_or_private_config_was_explicit(args, "stitching.minimize_blend")
-            and not _game_or_private_plugin_config_was_explicit(
-                args,
-                "aspen.plugins.stitching.params.minimize_blend",
-                "stitching.minimize_blend",
-            )
-            and _config_value_is_default_or_missing(
-                game_config, baseline_config, "stitching.minimize_blend"
-            )
-            and _plugin_value_follows_source_or_missing(
-                game_config,
-                "aspen.plugins.stitching.params.minimize_blend",
-                "stitching.minimize_blend",
-            )
-        )
-        if can_override_minimize_blend:
-            args.minimize_blend = 1
-            set_nested_value(game_config, "stitching.minimize_blend", True)
-            set_nested_value(game_config, "aspen.plugins.stitching.params.minimize_blend", True)
-
-    if (
         "output_width" not in explicit_arg_names
         and "output_height" not in explicit_arg_names
         and not _config_override_was_explicit(
@@ -2306,7 +2275,6 @@ def _main(args, num_gpu):
                         ),
                         dtype=stitch_dtype,
                         python_blender=bool(stitch_cfg.get("python_blender", args.python_blender)),
-                        minimize_blend=bool(stitch_cfg.get("minimize_blend", True)),
                         no_cuda_streams=bool(
                             stitch_cfg.get("no_cuda_streams", args.no_cuda_streams)
                         ),

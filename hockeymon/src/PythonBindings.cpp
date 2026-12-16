@@ -295,7 +295,6 @@ class PyCudaStitchPano : public CudaStitchPano<T, T_compute> {
       int num_levels,
       WHDims input1_size,
       WHDims input2_size,
-      bool minimize_blend,
       int max_output_width,
       const std::optional<std::string>& blend_mode,
       float feather_fraction)
@@ -304,7 +303,6 @@ class PyCudaStitchPano : public CudaStitchPano<T, T_compute> {
             make_blend_settings(blend_mode, num_levels, feather_fraction),
             hm::pano::ControlMasks(std::move(game_dir)),
             /*quiet=*/false,
-            /*minimize_blend=*/minimize_blend,
             /*max_output_width=*/max_output_width),
         input1_size_(input1_size),
         input2_size_(input2_size) {
@@ -412,7 +410,6 @@ class PyCudaStitchPanoN : public CudaStitchPanoN<T, T_compute> {
       int batch_size,
       int num_levels,
       std::vector<WHDims> input_sizes,
-      bool minimize_blend,
       bool quiet,
       const std::optional<std::string>& blend_mode,
       float feather_fraction)
@@ -422,7 +419,6 @@ class PyCudaStitchPanoN : public CudaStitchPanoN<T, T_compute> {
             hm::pano::ControlMasksN(
                 std::move(game_dir),
                 static_cast<int>(input_sizes.size())),
-            minimize_blend,
             quiet),
         input_sizes_(std::move(input_sizes)) {
     if (!Super::status().ok()) {
@@ -2087,7 +2083,6 @@ void init_cuda_pano(::pybind11::module_& m) {
               int,
               WHDims,
               WHDims,
-              bool,
               int,
               const std::optional<std::string>&,
               float>(),
@@ -2096,7 +2091,6 @@ void init_cuda_pano(::pybind11::module_& m) {
           py::arg("num_levels"),
           py::arg("input1"),
           py::arg("input2"),
-          py::arg("minimize_blend"),
           py::arg("max_output_width") = 0,
           py::arg("blend_mode") = py::none(),
           py::arg("feather_fraction") =
@@ -2211,14 +2205,12 @@ void init_cuda_pano(::pybind11::module_& m) {
               int,
               std::vector<WHDims>,
               bool,
-              bool,
               const std::optional<std::string>&,
               float>(),
           py::arg("game_dir"),
           py::arg("batch_size"),
           py::arg("num_levels"),
           py::arg("input_sizes"),
-          py::arg("minimize_blend"),
           py::arg("quiet") = false,
           py::arg("blend_mode") = py::none(),
           py::arg("feather_fraction") =
@@ -2276,7 +2268,6 @@ void init_cuda_pano(::pybind11::module_& m) {
               int,
               WHDims,
               WHDims,
-              bool,
               int,
               const std::optional<std::string>&,
               float>(),
@@ -2285,7 +2276,6 @@ void init_cuda_pano(::pybind11::module_& m) {
           py::arg("num_levels"),
           py::arg("input1"),
           py::arg("input2"),
-          py::arg("minimize_blend"),
           py::arg("max_output_width") = 0,
           py::arg("blend_mode") = py::none(),
           py::arg("feather_fraction") =
@@ -2400,14 +2390,12 @@ void init_cuda_pano(::pybind11::module_& m) {
               int,
               std::vector<WHDims>,
               bool,
-              bool,
               const std::optional<std::string>&,
               float>(),
           py::arg("game_dir"),
           py::arg("batch_size"),
           py::arg("num_levels"),
           py::arg("input_sizes"),
-          py::arg("minimize_blend"),
           py::arg("quiet") = false,
           py::arg("blend_mode") = py::none(),
           py::arg("feather_fraction") =

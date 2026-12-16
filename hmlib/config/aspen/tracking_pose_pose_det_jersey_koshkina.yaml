@@ -46,7 +46,6 @@ aspen:
         max_blend_levels: GLOBAL.stitching.max_blend_levels
         python_blender: GLOBAL.stitching.python_blender
         use_cuda_pano_n: GLOBAL.stitching.use_cuda_pano_n
-        minimize_blend: GLOBAL.stitching.minimize_blend
         dtype: GLOBAL.stitching.dtype
         no_cuda_streams: GLOBAL.stitching.no_cuda_streams
         post_stitch_rotate_degrees: GLOBAL.stitching.post_stitch_rotate_degrees
