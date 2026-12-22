@@ -969,6 +969,12 @@ rink:
     capacity: null
     price: null
   scoreboard:
+    # Program scoreboard artwork: real, generated, both, or none.
+    display: real
+    readings:
+      # A bundled layout name or an absolute path to a calibrated layout JSON.
+      layout: null
+      sample_ms: 1000
     # Optional independent scoreboard source. It never enters the stitcher.
     camera:
       enabled: false
