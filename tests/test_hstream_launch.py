@@ -1145,6 +1145,31 @@ def should_validate_scoreboard_camera_after_overrides(game, saved_enabled, enabl
         assert make_plan(args).config["rink"]["scoreboard"]["camera"]["enabled"] is False
 
 
+@pytest.mark.parametrize(
+    ("display", "layout"),
+    [("both", "eagles"), ("generated", "eagles"), ("none", None), ("real", "city-national")],
+)
+def should_validate_native_scoreboard_display_after_overrides(game, display, layout):
+    path = game / "config.yaml"
+    saved = yaml.safe_load(path.read_text())
+    saved["rink"] = {"scoreboard": {"display": display, "readings": {"layout": layout}}}
+    path.write_text(yaml.safe_dump(saved))
+    with pytest.raises(ValueError, match="scoreboard selection requires the native"):
+        make_plan(parser().parse_args(["-g", game.name]))
+    plan = make_plan(
+        parser().parse_args(
+            [
+                "-g",
+                game.name,
+                "--options=rink.scoreboard.display=real",
+                "--options=rink.scoreboard.readings.layout=null",
+            ]
+        )
+    )
+    assert plan.config["rink"]["scoreboard"]["display"] == "real"
+    assert plan.config["rink"]["scoreboard"]["readings"]["layout"] is None
+
+
 def should_reject_native_only_encoded_rink_maps(game):
     private = yaml.safe_load((game / "config.yaml").read_text())
     private["output"] = {"rink-map": {"enable": True}}

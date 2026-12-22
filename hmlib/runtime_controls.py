@@ -40,12 +40,20 @@ def _set(node, path, value):
 
 
 def validate_python_program_sources(config):
-    """Reject native-only sources at processing admission, after all overrides."""
+    """Check the effective Program source and scoreboard display before processing."""
     enabled = _get(config, "rink.scoreboard.camera.enabled")
     if enabled is not _MISSING and _boolean(enabled):
         raise ValueError(
             "An independent scoreboard camera requires the native HStream backend; "
             "disable rink.scoreboard.camera.enabled for HockeyMON Program runs"
+        )
+
+    display = _get(config, "rink.scoreboard.display")
+    layout = _get(config, "rink.scoreboard.readings.layout")
+    if display not in (_MISSING, "real") or layout not in (_MISSING, None, ""):
+        raise ValueError(
+            "This scoreboard selection requires the native HStream backend. "
+            "For HockeyMON Program, select Real board and turn readings off."
         )
 
 
