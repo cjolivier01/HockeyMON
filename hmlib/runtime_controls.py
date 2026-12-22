@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import copy
+import json
 import math
+import os
+from pathlib import Path
 
 CONTROL_KEYS = {
     "Apply_To_Fast_Box": ("rink.camera.motion_overrides.apply_to_fast_box", 1, True),
@@ -39,6 +42,41 @@ def _set(node, path, value):
     node[keys[-1]] = value
 
 
+def _rink_scoreboard_layout(config):
+    rink = _get(config, "stitching.rink_config")
+    if rink in (_MISSING, None, ""):
+        return None
+    if not isinstance(rink, str):
+        raise TypeError("Invalid scoreboard rink ID")
+    contents = _get(config, "rink.scoreboard.readings.catalog")
+    if contents in (_MISSING, None):
+        if "HSTREAM_USER_CONFIG_SNAPSHOT" in os.environ:
+            import yaml
+
+            path = Path(os.environ["HSTREAM_USER_CONFIG_SNAPSHOT"])
+            with path.open("rb") as stream:
+                snapshot = stream.read(4 * 1024 * 1024 + 1)
+            if len(snapshot) > 4 * 1024 * 1024:
+                raise ValueError("Frozen user configuration exceeds 4 MiB")
+            values = yaml.safe_load(snapshot)["values"]
+            contents = _get(values, "rink.scoreboard.readings.catalog")
+            if contents in (_MISSING, None):
+                return None
+        else:
+            path = Path.home() / ".config/hstream-ui/scoreboard-layouts.json"
+            try:
+                with path.open("rb") as stream:
+                    contents = stream.read(512 * 1024 + 1)
+            except FileNotFoundError:
+                return None
+    if not isinstance(contents, (str, bytes)) or len(contents) > 512 * 1024:
+        raise ValueError("Invalid scoreboard layout catalog")
+    data = json.loads(contents)
+    if data.get("version") != 1 or not isinstance(data.get("rinks"), dict):
+        raise ValueError("Invalid scoreboard layout catalog")
+    return data["rinks"].get(rink)
+
+
 def validate_python_program_sources(config):
     """Check the effective Program source and scoreboard display before processing."""
     enabled = _get(config, "rink.scoreboard.camera.enabled")
@@ -50,6 +88,8 @@ def validate_python_program_sources(config):
 
     display = _get(config, "rink.scoreboard.display")
     layout = _get(config, "rink.scoreboard.readings.layout")
+    if layout == "@rink":
+        layout = _rink_scoreboard_layout(config)
     if display not in (_MISSING, "real") or layout not in (_MISSING, None, ""):
         raise ValueError(
             "This scoreboard selection requires the native HStream backend. "

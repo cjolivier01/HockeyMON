@@ -972,8 +972,11 @@ rink:
     # Program scoreboard artwork: real, generated, both, or none.
     display: real
     readings:
-      # A bundled layout name or an absolute path to a calibrated layout JSON.
-      layout: null
+      # Use the selected rink's layout, or set null to turn readings off.
+      # Explicit names, managed:<id> and absolute local JSON paths override the rink.
+      layout: "@rink"
+      # Launch snapshots carry the private layout catalog as immutable JSON.
+      catalog: null
       sample_ms: 1000
     # Optional independent scoreboard source. It never enters the stitcher.
     camera:
