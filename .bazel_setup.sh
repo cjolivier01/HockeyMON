@@ -1,18 +1,6 @@
 #
 # Bazel-related utility code to be sourced by build scripts
 #
-# bazelisk by its path. This file leaves in force the PATH it gives Bazel, which need not hold
-# bazelisk, and a caller that sourced it before starting bazel/bazel.sh has it sourced again under
-# that PATH.
-if [ -z "${HM_BAZELISK:-}" ] || [ ! -x "${HM_BAZELISK}" ]; then
-  if [ ! -e "$(which bazelisk)" ]; then
-    echo "Need to install bazelisk."
-    ./scripts/install_bazelisk.sh
-  fi
-  HM_BAZELISK="$(command -v bazelisk)"
-fi
-export HM_BAZELISK
-
 resolve_conda_prefix() {
   local prefix derived_prefix python_bin
 
@@ -180,9 +168,34 @@ if [ -e "${HOME}/.profile" ]; then
   fi
 fi
 
-# Bazel gets one PATH whatever the caller's and the profile's are: bazel/path.sh. It stays in force
-# for what this file and its callers look up from here on, so that they find what Bazel will.
 source "$(dirname "${BASH_SOURCE[0]}")/bazel/path.sh"
+
+# bazelisk by its path, found before PATH is replaced, because the PATH Bazel gets need not hold
+# it: on the caller's PATH with what the profile put in front of it, else in a directory of the
+# PATH Bazel gets, else in /usr/local/bin, where scripts/install_bazelisk.sh puts it. A caller that
+# sourced this file before it starts bazel/bazel.sh has it sourced again under the new PATH, and
+# hands the answer on.
+hm_find_bazelisk() {
+  PATH="${PATH}:$(hm_bazel_path):/usr/local/bin" command -v bazelisk
+}
+if [ -z "${HM_BAZELISK:-}" ] || [ ! -x "${HM_BAZELISK}" ]; then
+  HM_BAZELISK="$(hm_find_bazelisk || true)"
+  if [ -z "${HM_BAZELISK}" ]; then
+    echo "Need to install bazelisk."
+    ./scripts/install_bazelisk.sh
+    HM_BAZELISK="$(hm_find_bazelisk || true)"
+  fi
+  if [ -z "${HM_BAZELISK}" ]; then
+    die_bazel_setup "bazelisk is not on PATH, nor in a directory of the PATH Bazel is given ($(hm_bazel_path)), nor in /usr/local/bin." ||
+      return 1 2>/dev/null || exit 1
+  fi
+fi
+export HM_BAZELISK
+
+# Bazel gets the PATH of bazel/path.sh and nothing else of the caller's or the profile's. It stays
+# in force for what this file and its callers look up from here on, so that they find what Bazel
+# will. The conda environment in it is CONDA_PREFIX as resolved above: with none set, that is the
+# environment of the `python` on the caller's PATH, so there the caller's PATH still chooses.
 PATH="$(hm_bazel_path)"
 export PATH
 

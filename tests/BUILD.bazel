@@ -88,6 +88,7 @@ sh_test(
     srcs = ["test_bazel_path.sh"],
     data = [
         "//:.bazel_setup.sh",
+        "//:build_deps.sh",
         "//:expunge",
         "//bazel:bazel.sh",
         "//bazel:path.sh",
