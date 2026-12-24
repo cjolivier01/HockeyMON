@@ -1,10 +1,17 @@
 #
 # Bazel-related utility code to be sourced by build scripts
 #
-if [ ! -e "$(which bazelisk)" ]; then
-  echo "Need to install bazelisk."
-  ./scripts/install_bazelisk.sh
+# bazelisk by its path. This file leaves in force the PATH it gives Bazel, which need not hold
+# bazelisk, and a caller that sourced it before starting bazel/bazel.sh has it sourced again under
+# that PATH.
+if [ -z "${HM_BAZELISK:-}" ] || [ ! -x "${HM_BAZELISK}" ]; then
+  if [ ! -e "$(which bazelisk)" ]; then
+    echo "Need to install bazelisk."
+    ./scripts/install_bazelisk.sh
+  fi
+  HM_BAZELISK="$(command -v bazelisk)"
 fi
+export HM_BAZELISK
 
 resolve_conda_prefix() {
   local prefix derived_prefix python_bin
@@ -158,18 +165,7 @@ if [ "$CPU" == "x86_64" ]; then
   CPU="k8"
 fi
 
-# Get a clean "login" PATH from your login shell
-LOGIN_SHELL="${SHELL:-/bin/bash}"
-LOGIN_PATH=$(
-  env -i HOME="$HOME" USER="$USER" LOGNAME="$LOGNAME" \
-    "$LOGIN_SHELL" -lc 'printf %s "$PATH"'
-)
-
-# Maybe add the current conda env
-if [ ! -z "${CONDA_PREFIX}" ]; then
-  LOGIN_PATH="${CONDA_PREFIX}/bin:${LOGIN_PATH}"
-fi
-
+# The profile's variables other than PATH reach Bazel as before, LD_LIBRARY_PATH among them.
 if [ -e "${HOME}/.profile" ]; then
   restore_nounset=0
   case "$-" in
@@ -178,17 +174,19 @@ if [ -e "${HOME}/.profile" ]; then
       set +u
       ;;
   esac
-  PATH="${LOGIN_PATH}"
   source "${HOME}/.profile"
   if [ "${restore_nounset}" -eq 1 ]; then
     set -u
   fi
-  LOGIN_PATH="${PATH}"
 fi
 
-# echo "LOGIN_PATH=${LOGIN_PATH}"
+# Bazel gets one PATH whatever the caller's and the profile's are: bazel/path.sh. It stays in force
+# for what this file and its callers look up from here on, so that they find what Bazel will.
+source "$(dirname "${BASH_SOURCE[0]}")/bazel/path.sh"
+PATH="$(hm_bazel_path)"
+export PATH
 
-BAZEL_FLAGS="--action_env=PATH=${LOGIN_PATH} --repo_env=PATH=${LOGIN_PATH}"
+BAZEL_FLAGS="--action_env=PATH=${PATH} --repo_env=PATH=${PATH}"
 # The overrides of a ROCm host's sibling checkouts, collected below.
 # bazel/bazel.sh adds them when it builds this workspace. Another workspace it
 # drives, external/hugin, has no such repositories, and Bazel 9 refuses an
@@ -213,7 +211,6 @@ if [ "${TORCH_BACKEND}" = "rocm" ]; then
   if [ -n "${ROCM_ROOT}" ]; then
     export ROCM_PATH="${ROCM_ROOT}"
     export HIP_PATH="${ROCM_ROOT}"
-    LOGIN_PATH="${ROCM_ROOT}/bin:${LOGIN_PATH}"
     BAZEL_FLAGS="${BAZEL_FLAGS} --repo_env=ROCM_PATH=${ROCM_ROOT} --repo_env=HIP_PATH=${ROCM_ROOT}"
     BAZEL_FLAGS="${BAZEL_FLAGS} --action_env=ROCM_PATH=${ROCM_ROOT} --action_env=HIP_PATH=${ROCM_ROOT}"
   fi

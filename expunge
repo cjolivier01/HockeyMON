@@ -3,4 +3,4 @@ SCRIPT_DIR=$(dirname $(realpath $0))
 
 source "${SCRIPT_DIR}"/.bazel_setup.sh
 
-bazelisk clean --expunge
+"${HM_BAZELISK}" clean --expunge

@@ -79,6 +79,19 @@ sh_test(
     srcs = ["test_bazel_setup_cuda_archs.sh"],
     data = [
         "//:.bazel_setup.sh",
+        "//bazel:path.sh",
+    ],
+)
+
+sh_test(
+    name = "test_bazel_path",
+    srcs = ["test_bazel_path.sh"],
+    data = [
+        "//:.bazel_setup.sh",
+        "//:expunge",
+        "//bazel:bazel.sh",
+        "//bazel:path.sh",
+        "//tools:bazel",
     ],
 )
 

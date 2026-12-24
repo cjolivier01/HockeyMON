@@ -33,7 +33,7 @@ For a fresh Ubuntu/Debian machine you should run, from the repo root:
   - Enblend/Enfuse and image/codec libraries (tiff, jpeg, png, OpenEXR, FFTW, wxWidgets, etc.).
   - These are required so the Bazel/CMake builds in `external/hugin` and `external/enblend-enfuse` succeed and the CLI binaries can run.
 - `build_deps.sh` runs the Hugin Bazel build:
-  - Changes into `external/hugin` and runs `bazelisk run //:install_tree -- --prefix="$CONDA_PREFIX"`.
+  - Changes into `external/hugin` and runs `//:install_tree -- --prefix="$CONDA_PREFIX"` there through `bazel/bazel.sh`.
   - This drives CMake to build and install the Hugin command-line tools into the active conda environment.
   - Those tools are then available to `hmcreate_control_points` and `hmstitch` for pano generation.
 
