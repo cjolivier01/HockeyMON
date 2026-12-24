@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # The PATH this checkout starts Bazel with (bazel/path.sh), through its ways in: tools/bazel, which
-# Bazelisk runs in place of Bazel, .bazel_setup.sh, and bazel/bazel.sh with the two scripts that
-# start it, expunge and build_deps.sh. No Bazel is started: bazelisk, the Bazel it would name, the
-# installer and the environment's python are stand-ins. The python3 the rule asks is this host's
-# /usr/bin/python3, steered by what its answer follows, HOME and PYTHONUSERBASE.
+# Bazelisk runs in place of Bazel, .bazel_setup.sh, bazel/bazel.sh, expunge, which sources the
+# setup and starts bazelisk itself, and build_deps.sh, which starts bazel/bazel.sh. No Bazel is
+# started: bazelisk, the Bazel it would name, the installer and the environment's python are
+# stand-ins. The python3 the rule asks is this host's /usr/bin/python3, steered by what its answer
+# follows: HOME, which is a directory of this test's in every case, and PYTHONUSERBASE.
 
 set -euo pipefail
 
@@ -53,8 +54,11 @@ STUB
 chmod +x "${bazel_real}" "${callers_python}/python3"
 
 # start CALLERS_PATH [NAME=VALUE ...] [-- ARGUMENT ...]: the wrapper as Bazelisk starts it, by its
-# path and from a directory that is not the checkout: ${start_in}, which a case may change. The
-# test's own CONDA_PREFIX and PYTHON* variables are not handed on unless the case names one.
+# path and from a directory that is not the checkout: ${start_in}, which a case may change. HOME
+# is this test's own; its CONDA_PREFIX and PYTHON* variables are not handed on unless the case
+# names one.
+wrappers_home="${tmp_root}/wrappers-home"
+mkdir "${wrappers_home}"
 start_in="${tmp_root}"
 start() {
   local callers_path=$1
@@ -66,8 +70,9 @@ start() {
   done
   [[ $# -eq 0 ]] || shift
   rm -f "${started}"
-  (cd "${start_in}" && env -u CONDA_PREFIX -u PYTHONUSERBASE -u PYTHONHOME -u PYTHONPATH "${settings[@]}" \
-    PATH="${callers_path}" BAZEL_REAL="${bazel_real}" STARTED="${started}" "${wrapper}" "$@")
+  (cd "${start_in}" && env -u CONDA_PREFIX -u PYTHONUSERBASE -u PYTHONHOME -u PYTHONPATH -u PYTHONNOUSERSITE \
+    HOME="${wrappers_home}" "${settings[@]}" PATH="${callers_path}" BAZEL_REAL="${bazel_real}" \
+    STARTED="${started}" "${wrapper}" "$@")
 }
 
 bazels_path() {
@@ -81,7 +86,8 @@ callers_path="${callers_python}:${tmp_root}/callers-own:/usr/local/bin:/usr/bin"
 # command inside a command substitution too (set -e with inherit_errexit), for an environment in
 # which python3 gives no answer.
 rule_where_substitutions_stop() {
-  (cd "${tmp_root}" && env -u PYTHONUSERBASE -u PYTHONHOME -u PYTHONPATH CONDA_PREFIX=/opt/env "$@" bash -c "set -e
+  (cd "${tmp_root}" && env -u PYTHONUSERBASE -u PYTHONHOME -u PYTHONPATH -u PYTHONNOUSERSITE HOME="${wrappers_home}" \
+    CONDA_PREFIX=/opt/env "$@" bash -c "set -e
 shopt -s inherit_errexit
 . '${repo_root}/bazel/path.sh'
 path=\"\$(hm_bazel_path)\"
@@ -89,17 +95,17 @@ printf '%s\n' \"\${path}\"" 2> /dev/null) || true
 }
 
 # A directory whose modules take the names of standard ones, as hmlib/team has a types.py: started
-# there without isolation, python3 would let them answer in its place.
+# there without isolation, or with it on PYTHONPATH, python3 would let them answer in its place.
 shadows="${tmp_root}/shadows"
 mkdir "${shadows}"
 for module in sysconfig types; do
   printf 'print("/the/working/directory/answers")\nraise SystemExit(0)\n' > "${shadows}/${module}.py"
 done
 
-if /usr/bin/python3 -c 'import sysconfig; sysconfig.get_preferred_scheme' 2> /dev/null; then
-  # The scripts directory of the user scheme is bin under the user base. What the caller's PATH
-  # held is gone.
-  users_scripts="$(env -u PYTHONUSERBASE -u PYTHONHOME /usr/bin/python3 -m site --user-base)/bin"
+if /usr/bin/python3 -I -c 'import sysconfig; sysconfig.get_preferred_scheme' 2> /dev/null; then
+  # The scripts directory of the user scheme is bin under the user base, which is .local under
+  # HOME. What the caller's PATH held is gone.
+  users_scripts="${wrappers_home}/.local/bin"
   assert_eq "/opt/env/bin:${users_scripts}:/usr/bin:/bin" "$(bazels_path "${callers_path}" CONDA_PREFIX=/opt/env)" \
     "the PATH Bazel is started with in a conda environment"
   assert_eq "${users_scripts}:/usr/bin:/bin" "$(bazels_path "${callers_path}")" \
@@ -214,13 +220,15 @@ assert_eq 42 "${status}" "the status the wrapper returns"
 # Started by a relative path it finds the rule as well: with a directory part from the checkout's
 # root, and by its name alone from its own directory, as a person might.
 rm -f "${started}"
-(cd "${repo_root}" && env -u CONDA_PREFIX -u PYTHONUSERBASE -u PYTHONHOME -u PYTHONPATH CONDA_PREFIX=/opt/env \
-  PATH="${callers_path}" BAZEL_REAL="${bazel_real}" STARTED="${started}" tools/bazel > /dev/null)
+(cd "${repo_root}" && env -u CONDA_PREFIX -u PYTHONUSERBASE -u PYTHONHOME -u PYTHONPATH -u PYTHONNOUSERSITE \
+  HOME="${wrappers_home}" CONDA_PREFIX=/opt/env PATH="${callers_path}" BAZEL_REAL="${bazel_real}" \
+  STARTED="${started}" tools/bazel > /dev/null)
 assert_eq "/opt/env/bin:${users_scripts:+${users_scripts}:}/usr/bin:/bin" "$(sed -n 's/^PATH=//p' "${started}")" \
   "the PATH when the wrapper is started by a relative path from the checkout's root"
 rm -f "${started}"
-(cd "${repo_root}/tools" && env -u CONDA_PREFIX -u PYTHONUSERBASE -u PYTHONHOME -u PYTHONPATH CONDA_PREFIX=/opt/env \
-  PATH="${callers_path}" BAZEL_REAL="${bazel_real}" STARTED="${started}" sh bazel > /dev/null)
+(cd "${repo_root}/tools" && env -u CONDA_PREFIX -u PYTHONUSERBASE -u PYTHONHOME -u PYTHONPATH -u PYTHONNOUSERSITE \
+  HOME="${wrappers_home}" CONDA_PREFIX=/opt/env PATH="${callers_path}" BAZEL_REAL="${bazel_real}" \
+  STARTED="${started}" sh bazel > /dev/null)
 assert_eq "/opt/env/bin:${users_scripts:+${users_scripts}:}/usr/bin:/bin" "$(sed -n 's/^PATH=//p' "${started}")" \
   "the PATH when the wrapper is started by its name from its own directory"
 
@@ -277,10 +285,48 @@ PATH="${profiles_bin}:\${PATH}"
 export LD_LIBRARY_PATH="/profile/own/lib"
 export PYTHONPATH=".:\${PYTHONPATH-}"
 PROFILE
+# A login shell reads .bash_profile in the profile's place. This one adds a directory of its own
+# and writes down each time it is read.
+login_only_bin="${tmp_root}/login-only-bin"
+login_shells="${tmp_root}/login-shells-started"
+mkdir -p "${login_only_bin}" "${fake_home}/.local/bin"
+cat > "${fake_home}/.bash_profile" << PROFILE
+echo started >> "${login_shells}"
+PATH="${login_only_bin}:\${PATH}"
+PROFILE
+login_shells_started() {
+  if [[ -e "${login_shells}" ]]; then
+    grep -c started "${login_shells}"
+  else
+    echo 0
+  fi
+}
 
 # The user's scripts directory follows HOME, which is the stand-in home here.
 expected_path="${fake_conda}/bin:${users_scripts:+${fake_home}/.local/bin:}/usr/bin:/bin"
 callers_path="${fake_bin}:/caller/own/bin:${fake_conda}/bin:/usr/local/bin:/usr/bin:/bin"
+
+# A stand-in checkout whose installer writes down each run and installs only where a case tells it
+# to. The setup names the installer relative to the directory a launch starts in, so every case
+# that sources the setup starts here, and none can reach a real installer.
+standin="${tmp_root}/no-bazelisk"
+mkdir -p "${standin}/scripts"
+cat > "${standin}/scripts/install_bazelisk.sh" << STUB
+#!/usr/bin/env bash
+echo ran >> "${standin}/installer-ran"
+if [[ -n "\${INSTALLER_PUTS_IT_IN-}" ]]; then
+  mkdir -p "\${INSTALLER_PUTS_IT_IN}"
+  cp "${fake_bin}/bazelisk" "\${INSTALLER_PUTS_IT_IN}/bazelisk"
+fi
+STUB
+chmod +x "${standin}/scripts/install_bazelisk.sh"
+installer_runs() {
+  if [[ -e "${standin}/installer-ran" ]]; then
+    grep -c ran "${standin}/installer-ran"
+  else
+    echo 0
+  fi
+}
 
 # caller COMMAND...: a caller in the conda environment, with more on its PATH than Bazel is to get.
 caller() {
@@ -302,9 +348,9 @@ starts() {
 # Sourced, the setup leaves that PATH in force and in the flags for actions and repository rules,
 # knows bazelisk by its path, and keeps what else the profile set.
 print_setup="printf '%s\n' \"\${PATH}\" \"\${BAZEL_FLAGS}\" \"\${HM_BAZELISK}\" \"\${LD_LIBRARY_PATH}\""
-caller bash -c "source '${repo_root}/.bazel_setup.sh' > /dev/null 2>&1
+(cd "${standin}" && caller bash -c "source '${repo_root}/.bazel_setup.sh' > /dev/null 2>&1
 ${print_setup}
-export -p | grep -c -E '^declare -x HM_BAZELISK=' || true" > "${tmp_root}/setup"
+export -p | grep -c -E '^declare -x HM_BAZELISK=' || true") > "${tmp_root}/setup"
 assert_eq "${expected_path}" "$(sed -n 1p "${tmp_root}/setup")" "the PATH .bazel_setup.sh leaves in force"
 assert_eq "--action_env=PATH=${expected_path} --repo_env=PATH=${expected_path} --define=torch_backend=cpu" \
   "$(sed -n 2p "${tmp_root}/setup")" "the flags .bazel_setup.sh gives Bazel"
@@ -314,58 +360,37 @@ assert_eq 1 "$(sed -n 5p "${tmp_root}/setup")" "HM_BAZELISK exported to what the
 
 # What it starts gets that PATH from a caller that had none to hand on, too. Such a caller names
 # bazelisk itself, having no PATH to find it on.
-env -i CONDA_PREFIX="${fake_conda}" HOME="${fake_home}" LOGNAME=hm-test USER=hm-test SHELL=/bin/bash \
-  HM_BAZELISK="${fake_bin}/bazelisk" /bin/bash -c "source '${repo_root}/.bazel_setup.sh' > /dev/null 2>&1
-/usr/bin/env" > "${tmp_root}/setup-environment"
+(cd "${standin}" && env -i CONDA_PREFIX="${fake_conda}" HOME="${fake_home}" LOGNAME=hm-test USER=hm-test \
+  SHELL=/bin/bash HM_BAZELISK="${fake_bin}/bazelisk" /bin/bash -c "source '${repo_root}/.bazel_setup.sh' > /dev/null 2>&1
+/usr/bin/env") > "${tmp_root}/setup-environment"
 assert_eq "PATH=${expected_path}" "$(grep '^PATH=' "${tmp_root}/setup-environment")" \
   "the PATH .bazel_setup.sh hands on from a caller without one"
 
 # Without CONDA_PREFIX the setup takes the environment of the python on the caller's PATH, as it
 # did before, so there the caller's PATH still chooses the first entry. A recipe of the Makefile
 # sources the setup with unset variables refused.
-env -i HOME="${fake_home}" LOGNAME=hm-test USER=hm-test SHELL=/bin/bash PATH="${callers_path}" \
+(cd "${standin}" && env -i HOME="${fake_home}" LOGNAME=hm-test USER=hm-test SHELL=/bin/bash PATH="${callers_path}" \
   bash -c "set -u
 source '${repo_root}/.bazel_setup.sh' > /dev/null 2>&1
-${print_setup}" > "${tmp_root}/setup"
+${print_setup}") > "${tmp_root}/setup"
 assert_eq "${expected_path}" "$(sed -n 1p "${tmp_root}/setup")" \
   "the PATH .bazel_setup.sh leaves in force when CONDA_PREFIX is not set"
 
-# bazelisk is found before the PATH is replaced. A caller's stale answer is not kept.
-caller env HM_BAZELISK="${tmp_root}/gone/bazelisk" bash -c "source '${repo_root}/.bazel_setup.sh' > /dev/null 2>&1
-${print_setup}" > "${tmp_root}/setup"
-assert_eq "${fake_bin}/bazelisk" "$(sed -n 3p "${tmp_root}/setup")" "bazelisk when the caller names one that is gone"
-# Nor one that names a directory, and a shell function called bazelisk is not the program.
-caller env HM_BAZELISK="${tmp_root}" bash -c "source '${repo_root}/.bazel_setup.sh' > /dev/null 2>&1
-${print_setup}" > "${tmp_root}/setup"
-assert_eq "${fake_bin}/bazelisk" "$(sed -n 3p "${tmp_root}/setup")" "bazelisk when the caller names a directory"
-caller bash -c "bazelisk() { :; }
+# bazelisk is found before the PATH is replaced. What a caller hands on is kept only while it is a
+# file that can be executed: not one that is gone, a directory, or a file without the permission.
+# A shell function called bazelisk is not the program either.
+: > "${tmp_root}/not-executable"
+for handed_on in "${tmp_root}/gone/bazelisk" "${tmp_root}" "${tmp_root}/not-executable"; do
+  (cd "${standin}" && caller env HM_BAZELISK="${handed_on}" bash -c "source '${repo_root}/.bazel_setup.sh' > /dev/null 2>&1
+${print_setup}") > "${tmp_root}/setup"
+  assert_eq "${fake_bin}/bazelisk" "$(sed -n 3p "${tmp_root}/setup")" "bazelisk when the caller hands on ${handed_on##*/}"
+done
+(cd "${standin}" && caller bash -c "bazelisk() { :; }
 export -f bazelisk
 source '${repo_root}/.bazel_setup.sh' > /dev/null 2>&1
-${print_setup}" > "${tmp_root}/setup"
+${print_setup}") > "${tmp_root}/setup"
 assert_eq "${fake_bin}/bazelisk" "$(sed -n 3p "${tmp_root}/setup")" \
   "bazelisk when the caller has a shell function of that name"
-
-# A stand-in checkout whose installer writes down each run and installs only where a case tells it
-# to. The setup names the installer relative to the directory a launch starts in, so the lookups
-# below start here.
-standin="${tmp_root}/no-bazelisk"
-mkdir -p "${standin}/scripts"
-cat > "${standin}/scripts/install_bazelisk.sh" << STUB
-#!/usr/bin/env bash
-echo ran >> "${standin}/installer-ran"
-if [[ -n "\${INSTALLER_PUTS_IT_IN-}" ]]; then
-  mkdir -p "\${INSTALLER_PUTS_IT_IN}"
-  cp "${fake_bin}/bazelisk" "\${INSTALLER_PUTS_IT_IN}/bazelisk"
-fi
-STUB
-chmod +x "${standin}/scripts/install_bazelisk.sh"
-installer_runs() {
-  if [[ -e "${standin}/installer-ran" ]]; then
-    grep -c ran "${standin}/installer-ran"
-  else
-    echo 0
-  fi
-}
 
 # found_bazelisk [NAME=VALUE ...]: the bazelisk the setup finds for a caller whose own PATH has none.
 without_bazelisk="/caller/own/bin:${fake_conda}/bin:/usr/bin:/bin"
@@ -377,23 +402,51 @@ ${print_setup}" | sed -n 3p)
 
 # It need not be on the caller's own PATH. The places, in the order they are looked in: the
 # caller's PATH with what the profile put in front of it, the directories of the PATH Bazel gets,
-# and a login shell's PATH, which holds what only that shell's own files add. A host with a
-# bazelisk in /usr/bin or /bin has one on this caller's PATH, and the later places are not reached.
-login_only_bin="${tmp_root}/login-only-bin"
-mkdir -p "${login_only_bin}" "${fake_home}/.local/bin"
-printf 'PATH="%s:${PATH}"\n' "${login_only_bin}" > "${fake_home}/.bash_profile"
+# and a login shell's PATH, which holds what only that shell's own files add. The login shell is
+# started only for the third.
 cp "${fake_bin}/bazelisk" "${profiles_bin}/bazelisk"
 assert_eq "${profiles_bin}/bazelisk" "$(found_bazelisk)" "bazelisk when only the profile's PATH holds it"
 rm "${profiles_bin}/bazelisk"
-if PATH=/usr/bin:/bin type -P bazelisk > /dev/null; then
-  echo "This host has a bazelisk in /usr/bin or /bin; the places behind the caller's PATH are not run."
+assert_eq 0 "$(login_shells_started)" "the login shells started while the caller's PATH held a bazelisk"
+
+# A system bazelisk in /usr/bin or /bin is on this caller's PATH: the later places are then not
+# reached, and no caller is without one.
+if (PATH=/usr/bin:/bin; type -P bazelisk > /dev/null); then
+  echo "This host has a bazelisk in /usr/bin or /bin; the places behind the caller's PATH and the case of none anywhere are not run."
 else
   cp "${fake_bin}/bazelisk" "${login_only_bin}/bazelisk"
   assert_eq "${login_only_bin}/bazelisk" "$(found_bazelisk)" "bazelisk when only a login shell's PATH holds it"
+  [[ "$(login_shells_started)" -ge 1 ]] || fail "no login shell was started to find the bazelisk only it has"
+  # The shell, the user and the login name need not be set, in a shell that refuses unset
+  # variables. bash sets SHELL for itself when its caller did not, so the case unsets it.
+  assert_eq "${login_only_bin}/bazelisk" "$(cd "${standin}" && env -i HOME="${fake_home}" PATH="${without_bazelisk}" \
+    bash -c "set -u
+unset SHELL
+source '${repo_root}/.bazel_setup.sh' > /dev/null 2>&1
+${print_setup}" | sed -n 3p)" "bazelisk when SHELL, USER and LOGNAME are not set"
+  # A file of that name that cannot be executed is passed by for the next place, and so is a
+  # directory of that name.
+  : > "${profiles_bin}/bazelisk"
+  assert_eq "${login_only_bin}/bazelisk" "$(found_bazelisk)" \
+    "bazelisk when the profile's directory holds a file of that name without the permission"
+  rm "${profiles_bin}/bazelisk"
+  mkdir "${profiles_bin}/bazelisk"
+  assert_eq "${login_only_bin}/bazelisk" "$(found_bazelisk)" \
+    "bazelisk when the profile's directory holds a directory of that name"
+  rmdir "${profiles_bin}/bazelisk"
+  # A relative entry of the caller's PATH is the directory the launch starts in: the answer is the
+  # file's whole path, which holds wherever bazel/bazel.sh goes on to.
+  mkdir "${standin}/relative-bin"
+  cp "${fake_bin}/bazelisk" "${standin}/relative-bin/bazelisk"
+  assert_eq "${standin}/relative-bin/bazelisk" "$(found_bazelisk PATH="relative-bin:${without_bazelisk}")" \
+    "bazelisk when a relative entry of the caller's PATH holds it"
+  rm -r "${standin}/relative-bin"
   if [[ -n "${users_scripts}" ]]; then
     cp "${fake_bin}/bazelisk" "${fake_home}/.local/bin/bazelisk"
+    rm -f "${login_shells}"
     assert_eq "${fake_home}/.local/bin/bazelisk" "$(found_bazelisk)" \
       "bazelisk when the user's scripts directory and a login shell's PATH hold one"
+    assert_eq 0 "$(login_shells_started)" "the login shells started while the PATH Bazel gets held a bazelisk"
     assert_eq "${fake_bin}/bazelisk" "$(found_bazelisk PATH="${fake_bin}:${without_bazelisk}")" \
       "bazelisk when the caller's PATH and the user's scripts directory hold one"
     rm "${login_only_bin}/bazelisk"
@@ -403,16 +456,20 @@ else
   else
     rm "${login_only_bin}/bazelisk"
   fi
-fi
-# The installer is for a bazelisk that is nowhere: none of these lookups ran it.
-assert_eq 0 "$(installer_runs)" "the installer's runs while a bazelisk was there to find"
+  # The installer is for a bazelisk that is nowhere: none of these lookups ran it.
+  assert_eq 0 "$(installer_runs)" "the installer's runs while a bazelisk was there to find"
 
-# Found nowhere, the installer is run once and the launch ends by saying what is missing. The case
-# needs a host without a bazelisk on a login shell's PATH, which holds /usr/local/bin.
-login_path="$(env -i HOME="${fake_home}" USER=hm-test LOGNAME=hm-test /bin/bash -lc 'printf %s "$PATH"' 2> /dev/null || true)"
-if PATH="/usr/bin:/bin:${login_path}" type -P bazelisk > /dev/null; then
-  echo "This host has a bazelisk in a system directory; the case of none anywhere is not run."
-else
+  # Found nowhere, the installer is run once and the launch ends by saying what is missing. So
+  # that no bazelisk of this host's counts, the login shell here is a stand-in: it prints the PATH
+  # a case writes down for it, says something of its own on stderr, and ends as the case says.
+  login_shell="${tmp_root}/login-shell-stand-in"
+  cat > "${login_shell}" << STUB
+#!/bin/sh
+echo "what the login shell says for itself" >&2
+cat "${tmp_root}/login-shell-prints" 2> /dev/null
+exit "\$(cat "${tmp_root}/login-shell-status" 2> /dev/null || echo 0)"
+STUB
+  chmod +x "${login_shell}"
   # nowhere WHAT COMMAND...: a caller without a bazelisk runs COMMAND in the stand-in checkout.
   nowhere() {
     local what=$1
@@ -420,7 +477,7 @@ else
     rm -f "${bazelisk_started}" "${standin}/installer-ran"
     status=0
     (cd "${standin}" && env -i CONDA_PREFIX="${fake_conda}" HOME="${fake_home}" LOGNAME=hm-test USER=hm-test \
-      SHELL=/bin/bash PATH="${without_bazelisk}" BAZELISK_STARTED="${bazelisk_started}" "$@" \
+      SHELL="${login_shell}" PATH="${without_bazelisk}" BAZELISK_STARTED="${bazelisk_started}" "$@" \
       > "${tmp_root}/output" 2>&1) || status=$?
     [[ "${status}" -ne 0 ]] || fail "${what} succeeded with no bazelisk anywhere"
     # It ends there: nothing of the setup or of the launch follows the message.
@@ -429,11 +486,31 @@ else
     assert_eq 1 "$(installer_runs)" "the installer's runs when ${what} finds no bazelisk"
     [[ ! -e "${bazelisk_started}" ]] || fail "${what} started a bazelisk that is nowhere"
   }
+  printf %s "/nowhere/on/this/host" > "${tmp_root}/login-shell-prints"
   nowhere "bazel/bazel.sh" "${repo_root}/bazel/bazel.sh" build //some:target
   nowhere "expunge" "${repo_root}/expunge"
+  # A login shell that fails has not said what its PATH is: what it printed is not used.
+  cp "${fake_bin}/bazelisk" "${login_only_bin}/bazelisk"
+  printf %s "${login_only_bin}" > "${tmp_root}/login-shell-prints"
+  echo 1 > "${tmp_root}/login-shell-status"
+  nowhere "bazel/bazel.sh after a login shell that failed" "${repo_root}/bazel/bazel.sh" build //some:target
+  rm "${tmp_root}/login-shell-status"
+  # The same login shell succeeding: its bazelisk is started, and what it said for itself is not
+  # passed on.
+  rm -f "${bazelisk_started}" "${standin}/installer-ran"
+  (cd "${standin}" && env -i CONDA_PREFIX="${fake_conda}" HOME="${fake_home}" LOGNAME=hm-test USER=hm-test \
+    SHELL="${login_shell}" PATH="${without_bazelisk}" BAZELISK_STARTED="${bazelisk_started}" \
+    "${repo_root}/bazel/bazel.sh" build //some:target > "${tmp_root}/output" 2>&1) ||
+    fail "bazel/bazel.sh failed with a bazelisk on the login shell's PATH: $(tail -n 3 "${tmp_root}/output" | tr '\n' ' ')"
+  [[ -e "${bazelisk_started}" ]] || fail "bazel/bazel.sh did not start the bazelisk on the login shell's PATH"
+  ! grep -q "what the login shell says for itself" "${tmp_root}/output" ||
+    fail "the setup passed on what the login shell said for itself"
+  assert_eq 0 "$(installer_runs)" "the installer's runs when the login shell's PATH holds a bazelisk"
+  rm "${login_only_bin}/bazelisk"
   # Sourced, the setup returns to its caller with a failure and does not end the caller's shell.
+  printf %s "/nowhere/on/this/host" > "${tmp_root}/login-shell-prints"
   assert_eq "the caller goes on" "$(cd "${standin}" && env -i CONDA_PREFIX="${fake_conda}" HOME="${fake_home}" \
-    LOGNAME=hm-test USER=hm-test SHELL=/bin/bash PATH="${without_bazelisk}" \
+    LOGNAME=hm-test USER=hm-test SHELL="${login_shell}" PATH="${without_bazelisk}" \
     bash -c "source '${repo_root}/.bazel_setup.sh' > /dev/null 2>&1 || echo 'the caller goes on'")" \
     "what a caller that sources the setup sees when there is no bazelisk"
   # What the installer puts in one of the places is found and started: a directory of Bazel's
@@ -442,17 +519,19 @@ else
     local directory=$1
     rm -f "${bazelisk_started}" "${standin}/installer-ran"
     (cd "${standin}" && env -i CONDA_PREFIX="${fake_conda}" HOME="${fake_home}" LOGNAME=hm-test USER=hm-test \
-      SHELL=/bin/bash PATH="${without_bazelisk}" BAZELISK_STARTED="${bazelisk_started}" \
+      SHELL="${login_shell}" PATH="${without_bazelisk}" BAZELISK_STARTED="${bazelisk_started}" \
       INSTALLER_PUTS_IT_IN="${directory}" \
       "${repo_root}/bazel/bazel.sh" build //some:target > "${tmp_root}/output" 2>&1) ||
       fail "bazel/bazel.sh failed after the installer put bazelisk in ${directory}: $(tail -n 3 "${tmp_root}/output" | tr '\n' ' ')"
     assert_eq "PATH=${expected_path}" "$(sed -n 1p "${bazelisk_started}")" \
       "the PATH of a bazelisk the installer put in ${directory}"
+    assert_eq 1 "$(installer_runs)" "the installer's runs before it put bazelisk in ${directory}"
     rm "${directory}/bazelisk"
   }
   if [[ -n "${users_scripts}" ]]; then
     installs_into "${fake_home}/.local/bin"
   fi
+  printf %s "${login_only_bin}" > "${tmp_root}/login-shell-prints"
   installs_into "${login_only_bin}"
 fi
 rm -f "${standin}/installer-ran"

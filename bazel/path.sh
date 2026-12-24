@@ -9,10 +9,11 @@
 #   installed beside it, is that environment's, and `bazel run //hmlib:develop` runs its `python`;
 # - the directory Python installs a user's scripts in, ~/.local/bin unless PYTHONUSERBASE names
 #   another base. The system's python3 is asked and not the caller's, and in isolated mode (-I):
-#   it then takes no module from the directory the launch starts in, where hmlib/team/types.py
-#   would stand in for a standard one, and reads neither PYTHONPATH nor PYTHONHOME. So the
-#   caller's PATH, its PYTHON* variables other than PYTHONUSERBASE and the directory it is in
-#   have no say in the answer;
+#   it then takes no module from the directory the launch starts in or from PYTHONPATH, and reads
+#   no PYTHONHOME. Through either of the first two, hmlib/team/types.py stood in for the standard
+#   module: from that directory on a stock Python 3.12, and on any with the `.` that ~/.profile
+#   here puts on PYTHONPATH. So the caller's PATH, its PYTHON* variables other than
+#   PYTHONUSERBASE and the directory it is in have no say in the answer;
 # - /usr/bin and /bin.
 hm_bazel_path() (
   line_break='

@@ -171,18 +171,37 @@ fi
 source "$(dirname "${BASH_SOURCE[0]}")/bazel/path.sh"
 
 # bazelisk by its path, found before PATH is replaced, because the PATH Bazel gets need not hold
-# it. It is looked for on the caller's PATH with what the profile put in front of it, then in the
-# directories of the PATH Bazel gets, then on a login shell's PATH: that is where this file used
-# to start it by name, and it holds /usr/local/bin, where scripts/install_bazelisk.sh puts it. The
-# login shell is started only when the first two have none. A program file is what counts: not a
-# shell function of that name, nor a directory a caller named. A caller that sourced this file
+# it. It is looked for in the directories of the caller's PATH with what the profile put in front
+# of it, then in those of the PATH Bazel gets, then in those of a login shell's PATH. bazel/bazel.sh
+# and expunge used to start it by name under that last one, with the profile's directories in
+# front, where there was a ~/.profile; it holds /usr/local/bin, where scripts/install_bazelisk.sh
+# puts it. The login shell is started only when the first two have none. What counts is a file
+# that can be executed: not a shell function of that name, a directory, or a file without the
+# permission, any of which is passed by for the next directory. A caller that sourced this file
 # before it starts bazel/bazel.sh has it sourced again under the new PATH, and hands the answer on.
+hm_bazelisk_in() {
+  local directory rest="$1:"
+  while [ -n "${rest}" ]; do
+    directory="${rest%%:*}"
+    rest="${rest#*:}"
+    case "${directory}" in
+      "") directory="${PWD}" ;;
+      /*) ;;
+      *) directory="${PWD}/${directory}" ;;
+    esac
+    if [ -f "${directory}/bazelisk" ] && [ -x "${directory}/bazelisk" ]; then
+      printf '%s\n' "${directory}/bazelisk"
+      return 0
+    fi
+  done
+  return 1
+}
 hm_find_bazelisk() {
   local login_path
-  PATH="${PATH}:$(hm_bazel_path)" type -P bazelisk && return 0
+  hm_bazelisk_in "${PATH}:$(hm_bazel_path)" && return 0
   login_path="$(env -i HOME="${HOME}" USER="${USER:-}" LOGNAME="${LOGNAME:-}" \
     "${SHELL:-/bin/bash}" -lc 'printf %s "$PATH"' 2> /dev/null)" || return 1
-  PATH="${login_path}" type -P bazelisk
+  hm_bazelisk_in "${login_path}"
 }
 if [ -z "${HM_BAZELISK:-}" ] || [ ! -f "${HM_BAZELISK}" ] || [ ! -x "${HM_BAZELISK}" ]; then
   HM_BAZELISK="$(hm_find_bazelisk || true)"
