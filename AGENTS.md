@@ -47,7 +47,7 @@
 - Create regular PRs, not draft PRs, unless the user explicitly asks for a draft.
 - Use task-focused branch names without AI/tooling prefixes such as `codex/`.
 - Do not mention AI agents or coding tools in PR titles or descriptions; PR comments may mention them when useful.
-- Review rounds: when a PR here is reviewed in rounds, as HockeyMONStream's `AGENTS.md` describes, documentation-only and code-comment-only fixes, the commit message and the PR description among them, do not need another review round and can be applied directly.
+- Review rounds: when a PR here is reviewed in rounds, as HockeyMONStream's `AGENTS.md` describes, documentation-only and code-comment-only fixes, the commit message and the PR description among them, do not need another review round and can be applied directly. When review cycles are complete, add the comment "Review cycles complete" to the PR.
 - Assets: do not commit large datasets or model weights; use `datasets/` and `pretrained/` symlinks.
 
 ### Worktrees
