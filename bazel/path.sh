@@ -8,14 +8,17 @@
 # - the conda environment's bin, when CONDA_PREFIX names one: this project's Python, with what is
 #   installed beside it, is that environment's, and `bazel run //hmlib:develop` runs its `python`;
 # - the directory Python installs a user's scripts in, ~/.local/bin unless PYTHONUSERBASE names
-#   another base. The system's python3 is asked and not the caller's, so that the caller's PATH
-#   has no say in the answer;
+#   another base. The system's python3 is asked and not the caller's, and in isolated mode (-I):
+#   it then takes no module from the directory the launch starts in, where hmlib/team/types.py
+#   would stand in for a standard one, and reads neither PYTHONPATH nor PYTHONHOME. So the
+#   caller's PATH, its PYTHON* variables other than PYTHONUSERBASE and the directory it is in
+#   have no say in the answer;
 # - /usr/bin and /bin.
 hm_bazel_path() (
   line_break='
 '
   question='import sysconfig; print(sysconfig.get_path("scripts", sysconfig.get_preferred_scheme("user")))'
-  user_scripts="$(/usr/bin/python3 -c "${question}" 2> /dev/null)"
+  user_scripts="$(/usr/bin/python3 -I -c "${question}" 2> /dev/null)" || user_scripts=""
   # Without an answer there is no such directory to add. An empty or relative entry would name the
   # directory each program is started in, and a colon or a line break would make an answer more
   # than one entry. The same holds for CONDA_PREFIX.

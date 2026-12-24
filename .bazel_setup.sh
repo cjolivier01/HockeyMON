@@ -171,14 +171,20 @@ fi
 source "$(dirname "${BASH_SOURCE[0]}")/bazel/path.sh"
 
 # bazelisk by its path, found before PATH is replaced, because the PATH Bazel gets need not hold
-# it: on the caller's PATH with what the profile put in front of it, else in a directory of the
-# PATH Bazel gets, else in /usr/local/bin, where scripts/install_bazelisk.sh puts it. A caller that
-# sourced this file before it starts bazel/bazel.sh has it sourced again under the new PATH, and
-# hands the answer on.
+# it. It is looked for on the caller's PATH with what the profile put in front of it, then in the
+# directories of the PATH Bazel gets, then on a login shell's PATH: that is where this file used
+# to start it by name, and it holds /usr/local/bin, where scripts/install_bazelisk.sh puts it. The
+# login shell is started only when the first two have none. A program file is what counts: not a
+# shell function of that name, nor a directory a caller named. A caller that sourced this file
+# before it starts bazel/bazel.sh has it sourced again under the new PATH, and hands the answer on.
 hm_find_bazelisk() {
-  PATH="${PATH}:$(hm_bazel_path):/usr/local/bin" command -v bazelisk
+  local login_path
+  PATH="${PATH}:$(hm_bazel_path)" type -P bazelisk && return 0
+  login_path="$(env -i HOME="${HOME}" USER="${USER:-}" LOGNAME="${LOGNAME:-}" \
+    "${SHELL:-/bin/bash}" -lc 'printf %s "$PATH"' 2> /dev/null)" || return 1
+  PATH="${login_path}" type -P bazelisk
 }
-if [ -z "${HM_BAZELISK:-}" ] || [ ! -x "${HM_BAZELISK}" ]; then
+if [ -z "${HM_BAZELISK:-}" ] || [ ! -f "${HM_BAZELISK}" ] || [ ! -x "${HM_BAZELISK}" ]; then
   HM_BAZELISK="$(hm_find_bazelisk || true)"
   if [ -z "${HM_BAZELISK}" ]; then
     echo "Need to install bazelisk."
@@ -186,7 +192,7 @@ if [ -z "${HM_BAZELISK:-}" ] || [ ! -x "${HM_BAZELISK}" ]; then
     HM_BAZELISK="$(hm_find_bazelisk || true)"
   fi
   if [ -z "${HM_BAZELISK}" ]; then
-    die_bazel_setup "bazelisk is not on PATH, nor in a directory of the PATH Bazel is given ($(hm_bazel_path)), nor in /usr/local/bin." ||
+    die_bazel_setup "bazelisk is not on PATH, nor in a directory of the PATH Bazel is given ($(hm_bazel_path)), nor on a login shell's PATH." ||
       return 1 2>/dev/null || exit 1
   fi
 fi
