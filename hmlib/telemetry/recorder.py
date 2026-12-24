@@ -315,7 +315,9 @@ class TelemetryRecorder:
                     connection.execute(
                         f"INSERT INTO {table} VALUES({','.join('?' for _ in values)})", values
                     )
-            if ranking_boxes:
+            # Camera-only capture keeps policy inputs without creating a raw
+            # tracking stream. Check correspondence when that stream is saved.
+            if ranking_boxes and "tracks" in stages:
                 raise ValueError("Ranking track missing from original observations")
             for role, boxes in stages.get("cameras", {}).get("boxes", {}).items():
                 connection.execute(

@@ -635,3 +635,27 @@ def should_keep_native_camera_before_optional_rink_guidance(tmp_path):
         }
     assert cameras["program"] == (0, 0, 80, 40)
     assert cameras["program-native"] == (10, 5, 60, 30)
+
+
+def should_record_native_camera_without_track_capture(tmp_path):
+    recorder = TelemetryRecorder(tmp_path, "camera-only", {}, {"cameras"})
+    ctx = context((0,))
+    track = [2**63 + 5, 1.0, 2.0, 8.0, 12.0]
+    ctx["native_replay"] = [
+        {
+            "arena": [0, 0, 80, 40],
+            "stepped": True,
+            "has_received_tracks": True,
+            "edge_rotation": [0, 0],
+            "tracks": [track],
+            "ranking_tracks": [track],
+            "checkpoint": None,
+        }
+    ]
+    capture(recorder, ctx, stages=("cameras",))
+    recorder.close()
+    complete_recording(recorder.path)
+    with read_database(recorder.path) as db:
+        assert db.execute("SELECT count(*) FROM tracks").fetchone()[0] == 0
+        assert db.execute("SELECT count(*) FROM replay_tracks").fetchone()[0] == 1
+        assert db.execute("SELECT count(*) FROM cameras").fetchone()[0] == 2
