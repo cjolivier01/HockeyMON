@@ -280,6 +280,13 @@ class TelemetryRecorder:
             self._last_frame = frame
             detections = stages.get("detections", {}).get("rows", [[] for _ in ids])[index]
             tracks = stages.get("tracks", {}).get("rows", [[] for _ in ids])[index]
+            replay = stages.get("cameras", {}).get("native_replay", [])
+            if replay and len(replay) != len(ids):
+                raise ValueError("Native replay input count differs from telemetry frames")
+            ranking = replay[index].get("ranking_tracks", []) if replay else []
+            ranking_boxes = {str(row[0]): row[1:] for row in ranking}
+            if len(ranking_boxes) != len(ranking):
+                raise ValueError("Duplicate ranking track identity")
             connection.execute(
                 "INSERT INTO frames VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (
@@ -300,19 +307,22 @@ class TelemetryRecorder:
             )
             for table, rows in (("detections", detections), ("tracks", tracks)):
                 for ordinal, row in enumerate(rows):
+                    if table == "tracks" and row[0] in ranking_boxes:
+                        attributes = json.loads(row[-1])
+                        attributes["camera_box_tlbr"] = ranking_boxes.pop(row[0])
+                        row = (*row[:-1], json.dumps(attributes, allow_nan=False))
                     values = (self.run_id, self._sample_id, ordinal, *row)
                     connection.execute(
                         f"INSERT INTO {table} VALUES({','.join('?' for _ in values)})", values
                     )
+            if ranking_boxes:
+                raise ValueError("Ranking track missing from original observations")
             for role, boxes in stages.get("cameras", {}).get("boxes", {}).items():
                 connection.execute(
                     "INSERT INTO cameras VALUES(?,?,?,?,?,?,?)",
                     (self.run_id, self._sample_id, role, *boxes[index]),
                 )
-            replay = stages.get("cameras", {}).get("native_replay", [])
             if replay:
-                if len(replay) != len(ids):
-                    raise ValueError("Native replay input count differs from telemetry frames")
                 sample = replay[index]
                 connection.execute(
                     "INSERT INTO replay_frames VALUES(?,?,?,?,?,?,?,?,?,?)",

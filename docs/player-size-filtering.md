@@ -15,6 +15,11 @@ largest skater. A smaller referee does not consume the largest slot. Several
 refs can consume several slots, but only if they are in the original largest N.
 Ties follow input order.
 
+Native recording captures the exact pre-role TLBR boxes, including excluded
+refs and goalies, in each track's `camera_box_tlbr` telemetry attribute. Native
+ranking uses those same float coordinates, so replay does not reconstruct area
+from separately rounded widths and accidentally reverse a near tie.
+
 Role exclusions always apply. Size filtering then preserves at least three of
 the remaining eligible subjects; when fewer than four remain after role
 exclusions, size filters remove nobody else. The percentage filter compares each

@@ -1257,9 +1257,22 @@ class PlayTracker(torch.nn.Module):
             # persistent tuning or checkpoint configuration.
             native_largest_count = 0
             if self._playtracker is not None and largest_count:
-                areas = online_tlwhs[:, 2].float() * online_tlwhs[:, 3].float()
+                # Rank the same float TLBR geometry consumed by native BBox.
+                native_boxes = online_bboxes_tlbr.float()
+                dimensions = native_boxes[:, 2:] - native_boxes[:, :2]
+                areas = dimensions[:, 0] * dimensions[:, 1]
                 order = torch.argsort(areas, descending=True, stable=True)
                 native_largest_count = int(role_keep[order[:largest_count]].sum().item())
+            ranking_tracks = None
+            if self._playtracker is not None and self._native_replay_base is not None:
+                ranking_tracks = [
+                    [int(tid), *box]
+                    for tid, box in zip(
+                        online_ids.detach().cpu().tolist(),
+                        online_bboxes_tlbr.detach().float().cpu().tolist(),
+                    )
+                    if tid >= 0
+                ]
             online_ids = online_ids[role_keep]
             online_bboxes_tlbr = online_bboxes_tlbr[role_keep]
             online_tlwhs = online_tlwhs[role_keep]
@@ -1306,6 +1319,7 @@ class PlayTracker(torch.nn.Module):
                                 [tid, box.left, box.top, box.right, box.bottom]
                                 for tid, box in zip(tracking_ids, online_bboxes)
                             ],
+                            "ranking_tracks": ranking_tracks,
                             "checkpoint": (
                                 self._playtracker.replay_checkpoint()
                                 if self._frame_counter % 60 == 1 or policy_event is not None

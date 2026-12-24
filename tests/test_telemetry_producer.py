@@ -1,3 +1,4 @@
+import json
 from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
 
@@ -111,6 +112,32 @@ def should_snapshot_at_save_stages_and_emit_no_csv(tmp_path):
         assert db.execute("SELECT left FROM detections").fetchone()[0] == 1
         assert db.execute("SELECT left FROM tracks").fetchone()[0] == 3
     assert not list(tmp_path.glob("*.csv"))
+
+
+def should_preserve_exact_pre_role_boxes_and_existing_attributes(tmp_path):
+    recorder = TelemetryRecorder(tmp_path, "game", {}, {"detections", "tracks", "cameras"})
+    ctx = context((0,))
+    track_id = 2**63 + 5
+    exact = [298.6500244140625, 0.0, 465.4499816894531, 150.0]
+    ctx["jersey_results"] = [[{"tracking_id": track_id, "number": 7}]]
+    ctx["native_replay"] = [
+        {
+            "arena": [0, 0, 80, 40],
+            "stepped": True,
+            "has_received_tracks": True,
+            "edge_rotation": [0, 0],
+            "tracks": [],  # The ref was excluded from camera subjects.
+            "ranking_tracks": [[track_id, *exact]],
+            "checkpoint": None,
+        }
+    ]
+    capture(recorder, ctx)
+    recorder.close()
+    with read_database(recorder.path) as db:
+        attributes = json.loads(db.execute("SELECT attributes_json FROM tracks").fetchone()[0])
+        assert attributes["camera_box_tlbr"] == exact
+        assert attributes["jersey_results"]["number"] == 7
+        assert db.execute("SELECT count(*) FROM replay_tracks").fetchone()[0] == 0
 
 
 def should_order_parallel_batches_and_archive_geometry_changes(tmp_path):
