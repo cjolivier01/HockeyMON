@@ -406,9 +406,10 @@ def should_match_native_excluded_player_ids(tlwhs, count, enabled, percent, expe
 
 
 @pytest.mark.parametrize("native", [False, True])
-@pytest.mark.parametrize("exclude_goalie", [False, True])
+@pytest.mark.parametrize("exclude_role", [False, True])
+@pytest.mark.parametrize("role", [1, 2])
 def should_share_camera_subjects_with_rink_guide_and_preserve_minimap(
-    monkeypatch, native, exclude_goalie
+    monkeypatch, native, exclude_role, role
 ):
     from hmlib.ui import calibration_workspace
 
@@ -417,8 +418,8 @@ def should_share_camera_subjects_with_rink_guide_and_preserve_minimap(
     config["rink"]["tracking"].update(
         cam_ignore_largest=True,
         cam_ignore_largest_count=1,
-        cam_ignore_goalies=exclude_goalie,
-        cam_ignore_referees=False,
+        cam_ignore_goalies=exclude_role and role == 1,
+        cam_ignore_referees=exclude_role and role == 2,
     )
     tracker = _build_tracker(config, {}, cpp_playtracker=native)
     tracker._rink_map = {}
@@ -448,9 +449,10 @@ def should_share_camera_subjects_with_rink_guide_and_preserve_minimap(
         ]
     )
     tracks = results["data_samples"].video_data_samples[0].pred_track_instances
-    tracks.labels = torch.tensor([1, 0, 0, 0, 0, 0])
+    tracks.labels = torch.tensor([role, 0, 0, 0, 0, 0])
     output = tracker.forward(results)
-    assert received == [[3, 4, 5, 6] if exclude_goalie else [2, 3, 4, 5, 6]]
+    # The largest role uses the size slot whether or not its role is excluded.
+    assert received == [[2, 3, 4, 5, 6]]
     assert output["player_ids"][0].tolist() == [1, 2, 3, 4, 5, 6]
     assert output["player_bottom_points"][0].shape[0] == 6
     assert tracks.instances_id.tolist() == [1, 2, 3, 4, 5, 6]
