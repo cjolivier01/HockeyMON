@@ -142,3 +142,27 @@ def should_preserve_explicit_shared_job_capture_over_baseline_telemetry():
     args = SimpleNamespace(explicit_arg_names=[], start_frame_time=None, start_frame=0)
     apply_worker_runtime_preferences(config, args)
     assert config["aspen"]["plugins"]["capture"]["enabled"] is True
+
+
+def should_resolve_rink_scoreboard_layout_follows_the_selected_rink_and_explicit_off(
+    tmp_path, monkeypatch
+):
+    import json
+
+    from hmlib.runtime_controls import validate_python_program_sources
+
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.delenv("HSTREAM_USER_CONFIG_SNAPSHOT", raising=False)
+    readings = {"layout": "@rink", "catalog": None}
+    config = {"stitching": {"rink_config": "north"}, "rink": {"scoreboard": {"readings": readings}}}
+    validate_python_program_sources(config)
+    path = tmp_path / ".config/hstream-ui/scoreboard-layouts.json"
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps({"version": 1, "layouts": {}, "rinks": {"north": "eagles"}}))
+    with pytest.raises(ValueError, match="native HStream"):
+        validate_python_program_sources(config)
+    readings["layout"] = None
+    validate_python_program_sources(config)
+    readings["layout"] = "@rink"
+    config["stitching"]["rink_config"] = "south"
+    validate_python_program_sources(config)

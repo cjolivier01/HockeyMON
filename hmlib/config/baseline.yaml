@@ -378,28 +378,47 @@ video_out:
   # this reduces ~1.94x per axis, and bilinear's footprint is two source
   # pixels wide whatever the ratio: too narrow to cover that, so it aliases,
   # while cubic and lanczos ring the scoreboard. Super averages the real
-  # footprint and cannot overshoot. AMD has no second resize to apply this
-  # to and logs that it selects nothing there; its crop averages instead.
+  # footprint and cannot overshoot. The default AMD runner has no second
+  # resize to apply this to and logs that it selects nothing there, its crop
+  # averaging instead; the opt-in streaming runner does resize with it.
   program_4k_interpolation: "algo2"
-  # Independent phone-sized Program copy (ENCODE_PROGRAM_MOBILE_FILE), written
+  # Independent H.264 Program copy (ENCODE_PROGRAM_MOBILE_FILE), written
   # alongside the 8K master and the 4K upload copy rather than instead of them.
   # It publishes as <game>-program_mobile_output-with-audio-N.mp4 through the
   # same remux as the others, with H.264 8-bit 4:2:0, AAC-LC and faststart
   # for ordinary browser playback.
   program_mobile:
     # The copy is fitted inside this box on the GPU, preserving the Program
-    # aspect, and keeps the source frame rate. 1080p is the phone-screen
-    # resolution; raise it to 2560x1440 or 3840x2160 to trade size for a
-    # better look when the file is cast to a television.
-    max_width: 1920
-    max_height: 1080
+    # aspect, and keeps the source frame rate. UHD makes this the compatibility
+    # copy of the 4K upload rather than a phone-screen reduction: on the default
+    # NVIDIA runner Program's 7466x4200 lands on 3838x2160, the same picture the
+    # 4K copy gets. Lower it to 2560x1440 or 1920x1080 to trade that detail back
+    # for a file a phone can hold.
+    max_width: 3840
+    max_height: 2160
     # Bits per second. This route does not inherit the camera's bits-per-pixel
-    # the way the other archives do: a phone copy is a distribution target, not
-    # an acquisition one. The target remains fixed when changing codec; raise
-    # it explicitly when a higher H.264 bitrate is wanted.
-    bitrate: 6000000
-    # Apple asks for an IDR every 2 seconds, and seeking on a phone wants one
-    # at least that often. Resolved to whole frames against the source frame
+    # the way the other archives do: this copy is a distribution target, not an
+    # acquisition one. The target remains fixed when changing codec or size:
+    # raising max_width/max_height alone leaves this bitrate spread over four
+    # times the pixels, so the two move together.
+    #
+    # 24 Mbit/s is what holds this route's own density across that change.
+    # The 1080p copy it replaces was 6 Mbit/s, and 6e6/(1920*1080) and
+    # 24e6/(3840*2160) are both 2.894 bits/pixel: four times the pixels, four
+    # times the bits. The route's quality intent did not change, only its
+    # size, so the density is the thing to hold. That reasoning is also
+    # camera-independent, which a comparison against the HEVC copies is not -
+    # those follow the source's bits-per-pixel and move with it.
+    #
+    # Rate control has no headroom to spend on a scrum: NVENC runs preset P2,
+    # AMD runs b-frames=0, and neither carries a VBV or peak-bitrate setting,
+    # so a hard passage cannot borrow from an easy one. That argues for
+    # holding the density rather than trimming it. An encoder need not spend
+    # the whole target either - a measured RX 9060 XT run used about 70% of
+    # it on quiet play, in both codecs.
+    bitrate: 24000000
+    # Apple asks for an IDR every 2 seconds, and scrubbing a long game wants
+    # one at least that often. Resolved to whole frames against the source frame
     # rate, so it is exact only on a constant-rate recording: a variable-rate
     # source, or chapters at different rates, report an average and the
     # interval drifts with them. The run warns when the selected sources
@@ -408,8 +427,15 @@ video_out:
     # for no quality: worth revisiting for them separately.
     keyframe_interval_seconds: 2.0
     # Scaling filter for the downscale, same vocabulary as
-    # program_4k_interpolation above. Reducing 4x per axis from Program is well
-    # past the point where a bilinear footprint covers the source pixels.
+    # program_4k_interpolation above. On the NVIDIA runner the UHD ceiling
+    # reduces ~1.94x per axis, as that key's branch does, which is already
+    # past what a bilinear footprint of two source pixels covers; a smaller
+    # ceiling only widens the gap. The default AMD runner never selects this
+    # and says so: it reduces from the panorama crop with a fixed kernel, and
+    # that reduction is there whatever runtime.amd.output says. The opt-in
+    # streaming runner does resize with this key, and is the one that has
+    # nothing left to reduce at the shipped runtime.amd.output. See
+    # docs/amd-gpu.md.
     interpolation: "algo2"
   show_image: false
   show_scaled: null
@@ -943,6 +969,16 @@ rink:
     capacity: null
     price: null
   scoreboard:
+    # Program scoreboard artwork: real, generated, both, or none.
+    display: real
+    readings:
+      # Use the selected rink's layout, or set null to turn readings off.
+      # Explicit names, managed:<id> and absolute local JSON paths override the rink.
+      layout: "@rink"
+      # Launch snapshots carry the private layout catalog as immutable JSON.
+      catalog: null
+      # Readings published each second, 1 to 1000. How often the board is read does not depend on it.
+      per_second: 1
     # Optional independent scoreboard source. It never enters the stitcher.
     camera:
       enabled: false
