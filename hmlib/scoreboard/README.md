@@ -42,3 +42,7 @@ original image and remains subject to Pillow's decompression-bomb limits. The
 selector additionally rejects sources larger than 65535 pixels per axis or
 256 MiPixels before requesting pixel data; this is a display proxy, not a
 streaming PNG decoder.
+
+The shared baseline’s `rink.scoreboard.teams.home` and `.away` provide the
+`name` and `color` for HStream’s generated scoreboard. The Python Program
+backend displays the camera image and does not draw that graphic.
