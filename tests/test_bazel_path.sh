@@ -273,8 +273,9 @@ assert_eq "${expected_path}" "$(sed -n 1p "${tmp_root}/setup")" \
 caller env HM_BAZELISK="${tmp_root}/gone/bazelisk" bash -c "source '${repo_root}/.bazel_setup.sh' > /dev/null 2>&1
 ${print_setup}" > "${tmp_root}/setup"
 assert_eq "${fake_bin}/bazelisk" "$(sed -n 3p "${tmp_root}/setup")" "bazelisk when the caller names one that is gone"
-# It need not be on the caller's own PATH: the profile's directory will do, as it did before, and
-# so will the user's scripts directory, which the PATH Bazel gets holds.
+# It need not be on the caller's own PATH: a directory the profile adds will do, and so will the
+# user's scripts directory, which the PATH Bazel gets holds. The caller's PATH is searched first,
+# so the second case needs a host without a bazelisk in /usr/bin or /bin.
 without_bazelisk="/caller/own/bin:${fake_conda}/bin:/usr/bin:/bin"
 found_bazelisk() {
   env -i CONDA_PREFIX="${fake_conda}" HOME="${fake_home}" LOGNAME=hm-test USER=hm-test SHELL=/bin/bash \
@@ -284,7 +285,7 @@ ${print_setup}" | sed -n 3p
 cp "${fake_bin}/bazelisk" "${profiles_bin}/bazelisk"
 assert_eq "${profiles_bin}/bazelisk" "$(found_bazelisk)" "bazelisk when only the profile's PATH holds it"
 rm "${profiles_bin}/bazelisk"
-if [[ -n "${users_scripts}" ]]; then
+if [[ -n "${users_scripts}" ]] && ! PATH=/usr/bin:/bin command -v bazelisk > /dev/null; then
   mkdir -p "${fake_home}/.local/bin"
   cp "${fake_bin}/bazelisk" "${fake_home}/.local/bin/bazelisk"
   assert_eq "${fake_home}/.local/bin/bazelisk" "$(found_bazelisk)" \
