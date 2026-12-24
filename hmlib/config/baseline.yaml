@@ -977,7 +977,8 @@ rink:
       layout: "@rink"
       # Launch snapshots carry the private layout catalog as immutable JSON.
       catalog: null
-      sample_ms: 1000
+      # Readings published each second, 1 to 1000. How often the board is read does not depend on it.
+      per_second: 1
     # Optional independent scoreboard source. It never enters the stitcher.
     camera:
       enabled: false
