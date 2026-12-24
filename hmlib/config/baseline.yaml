@@ -971,6 +971,10 @@ rink:
   scoreboard:
     # Program scoreboard artwork: real, generated, both, or none.
     display: real
+    # Labels on the generated graphic. A game keeps the selected team and its text color together.
+    teams:
+      home: {name: "HOME", color: "#F0F7FF"}
+      away: {name: "AWAY", color: "#F0F7FF"}
     readings:
       # Use the selected rink's layout, or set null to turn readings off.
       # Explicit names, managed:<id> and absolute local JSON paths override the rink.
