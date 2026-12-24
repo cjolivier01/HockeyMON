@@ -319,6 +319,24 @@ class TelemetryRecorder:
             # tracking stream. Check correspondence when that stream is saved.
             if ranking_boxes and "tracks" in stages:
                 raise ValueError("Ranking track missing from original observations")
+            if replay and "ranking_tracks" in replay[index] and "tracks" not in stages:
+                # Camera-only recordings still need pre-role ordering for exact
+                # replay and largest-count trials. Keep it as per-frame metadata
+                # without manufacturing a raw observation stream.
+                self._event_id += 1
+                connection.execute(
+                    "INSERT INTO config_events VALUES(?,?,?,?,?,?,?,?)",
+                    (
+                        self.run_id,
+                        self._event_id,
+                        self._sample_id,
+                        "native-ranking",
+                        "tlbr-v1",
+                        json.dumps(ranking, allow_nan=False),
+                        "",
+                        "",
+                    ),
+                )
             for role, boxes in stages.get("cameras", {}).get("boxes", {}).items():
                 connection.execute(
                     "INSERT INTO cameras VALUES(?,?,?,?,?,?,?)",

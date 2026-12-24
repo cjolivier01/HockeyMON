@@ -19,6 +19,9 @@ Native recording captures the exact pre-role TLBR boxes, including excluded
 refs and goalies, in each track's `camera_box_tlbr` telemetry attribute. Native
 ranking uses those same float coordinates, so replay does not reconstruct area
 from separately rounded widths and accidentally reverse a near tie.
+When only camera capture is enabled, the same ordered boxes live in per-frame
+`native-ranking` configuration events. Raw tracking capture remains optional;
+role inclusion overrides require its class observations.
 
 Role exclusions always apply. Size filtering then preserves at least three of
 the remaining eligible subjects; when fewer than four remain after role

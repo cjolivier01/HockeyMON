@@ -641,6 +641,7 @@ def should_record_native_camera_without_track_capture(tmp_path):
     recorder = TelemetryRecorder(tmp_path, "camera-only", {}, {"cameras"})
     ctx = context((0,))
     track = [2**63 + 5, 1.0, 2.0, 8.0, 12.0]
+    excluded_ref = [17, 10.0, 2.0, 30.0, 38.0]
     ctx["native_replay"] = [
         {
             "arena": [0, 0, 80, 40],
@@ -648,7 +649,7 @@ def should_record_native_camera_without_track_capture(tmp_path):
             "has_received_tracks": True,
             "edge_rotation": [0, 0],
             "tracks": [track],
-            "ranking_tracks": [track],
+            "ranking_tracks": [excluded_ref, track],
             "checkpoint": None,
         }
     ]
@@ -659,3 +660,8 @@ def should_record_native_camera_without_track_capture(tmp_path):
         assert db.execute("SELECT count(*) FROM tracks").fetchone()[0] == 0
         assert db.execute("SELECT count(*) FROM replay_tracks").fetchone()[0] == 1
         assert db.execute("SELECT count(*) FROM cameras").fetchone()[0] == 2
+        ranking = db.execute(
+            "SELECT sample_boundary,key,value FROM config_events WHERE kind='native-ranking'"
+        ).fetchone()
+        assert tuple(ranking[:2]) == (1, "tlbr-v1")
+        assert json.loads(ranking[2]) == [excluded_ref, track]
