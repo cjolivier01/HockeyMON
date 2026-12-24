@@ -398,7 +398,8 @@ BBox PlayTracker::get_play_box() const {
 PlayTrackerResults PlayTracker::forward(
     std::vector<size_t>& tracking_ids,
     std::vector<BBox>& tracking_boxes,
-    bool debug_to_stdout) {
+    bool debug_to_stdout,
+    std::optional<int> largest_count) {
   assert(tracking_ids.size() == tracking_boxes.size());
 
   PlayTrackerResults results;
@@ -410,7 +411,8 @@ PlayTrackerResults PlayTracker::forward(
   std::vector<BBox> repl_bboxes;
   const auto size_exclusions = player_size_exclusions(
       tracking_boxes,
-      config_.ignore_largest_bbox ? config_.ignore_largest_bbox_count : 0,
+      largest_count.value_or(
+          config_.ignore_largest_bbox ? config_.ignore_largest_bbox_count : 0),
       config_.ignore_oversized_bboxes,
       config_.oversized_bbox_percent);
   for (size_t index : size_exclusions) {

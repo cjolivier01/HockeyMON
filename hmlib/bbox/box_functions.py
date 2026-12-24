@@ -1,5 +1,4 @@
 import math
-from typing import Union
 
 import numpy as np
 import torch
@@ -77,8 +76,8 @@ def move_box_to_center(box: torch.Tensor, center_point: torch.Tensor):
 
 def scale_box(
     box: torch.Tensor,
-    scale_width: Union[torch.Tensor, float],
-    scale_height: Union[torch.Tensor, float],
+    scale_width: torch.Tensor | float,
+    scale_height: torch.Tensor | float,
 ) -> torch.Tensor:
     center_point = center(box)
     w = width(box) * scale_width
@@ -186,11 +185,13 @@ def player_size_exclusion_mask(
     largest_count: int,
     ignore_oversized: bool,
     oversized_percent: float,
+    role_keep: torch.Tensor | None = None,
 ) -> torch.Tensor:
     """Keep TLWH player boxes using the same area filter as the native tracker.
 
-    Apply the largest count first, then compare against each player's peers in
-    the remaining snapshot. Keep at least three players. Ties use input order.
+    Rank everyone before excluding roles, so a rejected role in the largest N
+    consumes a slot. Compare each survivor with its remaining peers. Size filters
+    keep at least three eligible subjects. Ties use input order.
     All tensor operations stay on the input device.
     """
     if isinstance(largest_count, bool) or not isinstance(largest_count, int) or largest_count < 0:
@@ -198,22 +199,31 @@ def player_size_exclusion_mask(
     if not math.isfinite(oversized_percent) or oversized_percent < 0:
         raise ValueError("cam_oversized_percent must be finite and nonnegative")
     size = batch_bboxes.shape[0]
-    keep = torch.ones(size, dtype=torch.bool, device=batch_bboxes.device)
+    keep = (
+        torch.ones(size, dtype=torch.bool, device=batch_bboxes.device)
+        if role_keep is None
+        else role_keep.to(device=batch_bboxes.device, dtype=torch.bool).clone()
+    )
+    if keep.shape != (size,):
+        raise ValueError("Role mask must align with player boxes")
     if size <= 3 or (largest_count == 0 and not ignore_oversized):
         return keep
     # BBox::area() uses float32 products. Promote the result for accumulation,
     # preserving native ties and strict threshold boundaries on fractional boxes.
     areas = (batch_bboxes[:, 2].float() * batch_bboxes[:, 3].float()).to(torch.float64)
     order = torch.argsort(areas, descending=True, stable=True)
-    count = min(largest_count, size - 3)
-    keep[order[:count]] = False
-    if ignore_oversized and count < size - 3:
-        remaining = order[count:]
+    budget = (keep.sum() - 3).clamp(min=0)
+    candidates = order[:largest_count]
+    eligible = keep[candidates]
+    selected = eligible & (eligible.to(torch.int64).cumsum(0) <= budget)
+    keep[candidates[selected]] = False
+    if ignore_oversized:
+        remaining = order[keep[order]]
         remaining_areas = areas[remaining]
-        other_average = (remaining_areas.sum() - remaining_areas) / (size - count - 1)
+        other_average = (remaining_areas.sum() - remaining_areas) / max(1, len(remaining) - 1)
         oversized = remaining_areas > (1.0 + oversized_percent / 100.0) * other_average
         # Rank on device so the safeguard never needs scalar GPU readback.
-        selected = oversized & (oversized.to(torch.int64).cumsum(0) <= size - 3 - count)
+        selected = oversized & (oversized.to(torch.int64).cumsum(0) <= max(0, len(remaining) - 3))
         keep[remaining] = ~selected
     return keep
 
@@ -333,7 +343,7 @@ def scale_bbox_with_constraints(bbox, ratio_x, ratio_y, min_x, max_x, min_y, max
     return (new_x1, new_y1, new_x2, new_y2)
 
 
-def convert_tlbr_to_tlwh(tlbr: Union[np.ndarray, torch.Tensor]):
+def convert_tlbr_to_tlwh(tlbr: np.ndarray | torch.Tensor):
     """
     Convert bounding boxes from TLBR format to TLWH format.
 

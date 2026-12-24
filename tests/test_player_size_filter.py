@@ -34,3 +34,29 @@ def should_filter_player_areas(areas, count, enabled, percent, removed):
 def should_reject_invalid_settings(count, percent):
     with pytest.raises(ValueError):
         player_size_exclusion_mask(torch.empty((0, 4)), count, False, percent)
+
+
+@pytest.mark.parametrize(
+    "areas,roles,count,oversized,removed",
+    [
+        ([100, 90, 80, 70, 60], [0], 1, False, [0]),
+        ([100, 90, 80, 70, 60], [1], 1, False, [0, 1]),
+        ([100, 90, 80, 70, 60, 50], [0, 1], 2, False, [0, 1]),
+        ([100, 90, 80, 70, 60, 50], [0, 2], 2, False, [0, 1, 2]),
+        ([100, 90, 80, 70, 60, 50], [2], 2, False, [0, 1, 2]),
+        ([100, 100, 80, 70, 60], [0], 1, False, [0]),
+        ([100, 100, 80, 70, 60], [1], 1, False, [0, 1]),
+        ([100, 90, 80, 70], [0], 3, True, [0]),
+        ([100, 90, 80], [0, 1], 3, True, [0, 1]),
+        ([100, 90, 80, 70], [0], 0, False, [0]),
+        ([1000, 300, 100, 100, 100], [0], 1, True, [0, 1]),
+        ([1000, 300, 100, 100, 100], [0], 1, False, [0]),
+    ],
+)
+def should_overlap_roles_with_largest(areas, roles, count, oversized, removed):
+    boxes = torch.tensor([[0, 0, area, 1] for area in areas], dtype=torch.float32)
+    role_keep = torch.ones(len(areas), dtype=torch.bool)
+    role_keep[roles] = False
+    keep = player_size_exclusion_mask(boxes, count, oversized, 100, role_keep)
+    assert (~keep).nonzero().flatten().tolist() == removed
+    assert role_keep.sum() == len(areas) - len(roles)

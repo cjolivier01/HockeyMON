@@ -21,6 +21,30 @@ inline void validate_player_size_filter(
         "oversized_bbox_percent must be finite and nonnegative");
 }
 
+// Count the still-eligible people in the original largest N. An excluded role
+// consumes its own rank, never a smaller person's. The size filter applies its
+// minimum-three safeguard afterwards, to the eligible subjects alone.
+inline int largest_count_after_role_filter(
+    const std::vector<BBox>& boxes,
+    const std::vector<bool>& keep,
+    int largest_count) {
+  if (largest_count < 0 || boxes.size() != keep.size())
+    throw std::invalid_argument("Invalid largest-count role selection");
+  if (!largest_count)
+    return 0;
+  std::vector<size_t> order(boxes.size());
+  std::iota(order.begin(), order.end(), 0);
+  std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) {
+    return boxes[a].area() > boxes[b].area();
+  });
+  int remaining = 0;
+  for (size_t i = 0;
+       i < std::min(order.size(), static_cast<size_t>(largest_count));
+       ++i)
+    remaining += keep[order[i]];
+  return remaining;
+}
+
 // Remove the N largest areas first, then compare each remaining area to the
 // mean of the OTHER remaining players. Percentage decisions use one snapshot,
 // not a cascading average. Preserve at least three players, as the legacy

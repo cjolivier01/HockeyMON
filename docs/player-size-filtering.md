@@ -8,7 +8,19 @@ Program Controls → Tracking provides three controls:
 
 Changes apply live and Save Preset stores them for the game. These filters select players before both play framing and breakaway detection; they apply independently of the fast/follower motion tuning checkboxes.
 
-The largest-count filter runs first. Each remaining player is then compared with the mean area of the other remaining players, excluding itself. Percentage decisions all use that same snapshot, without repeatedly recalculating the average after removals. Size filtering always leaves at least three players; when fewer than four are tracked, neither filter removes players. Ties in the largest-count filter follow input order.
+The largest-count filter ranks all tracked people by bounding-box area before
+referee and goalie exclusions. A role excluded from that largest-N group uses up
+its slot: with count 1, a largest referee is removed without also dropping the
+largest skater. A smaller referee does not consume the largest slot. Several
+refs can consume several slots, but only if they are in the original largest N.
+Ties follow input order.
+
+Role exclusions always apply. Size filtering then preserves at least three of
+the remaining eligible subjects; when fewer than four remain after role
+exclusions, size filters remove nobody else. The percentage filter compares each
+survivor with the mean area of the other survivors, excluding itself. These
+comparisons use one snapshot after role and largest-count exclusions, without
+recalculating the mean after each percentage removal.
 
 The matching defaults in hstream's `configs/baseline.yaml` and HockeyMON's `hmlib/config/baseline.yaml` are:
 

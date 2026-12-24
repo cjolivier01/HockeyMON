@@ -1,5 +1,6 @@
 #include "hockeymon/csrc/play_tracker/PlayerSizeFilter.h"
 #include "hockeymon/csrc/play_tracker/PlayTracker.h"
+#include "hockeymon/csrc/play_tracker/PlayTrackerSnapshot.h"
 
 #include <iostream>
 #include <limits>
@@ -83,6 +84,55 @@ int main() {
   }
   ok &= expect(rejected, "Negative counts are rejected");
 
+  struct RoleCase {
+    std::vector<hm::BBox> boxes;
+    std::vector<bool> keep;
+    int count, remaining;
+  };
+  for (const auto& test :
+       {RoleCase{
+            boxes({100, 90, 80, 70, 60}),
+            {false, true, true, true, true},
+            1,
+            0},
+        RoleCase{
+            boxes({100, 90, 80, 70, 60}),
+            {true, false, true, true, true},
+            1,
+            1},
+        RoleCase{
+            boxes({100, 90, 80, 70, 60, 50}),
+            {false, false, true, true, true, true},
+            2,
+            0},
+        RoleCase{
+            boxes({100, 90, 80, 70, 60, 50}),
+            {false, true, false, true, true, true},
+            2,
+            1},
+        RoleCase{
+            boxes({100, 90, 80, 70, 60, 50}),
+            {true, true, false, true, true, true},
+            2,
+            2},
+        RoleCase{
+            boxes({100, 100, 80, 70, 60}),
+            {false, true, true, true, true},
+            1,
+            0},
+        RoleCase{
+            boxes({100, 100, 80, 70, 60}),
+            {true, false, true, true, true},
+            1,
+            1},
+        RoleCase{boxes({100, 90, 80, 70}), {false, true, true, true}, 0, 0},
+        RoleCase{
+            boxes({100, 90, 80, 70}), {false, true, true, true}, 100000, 3}}) {
+    ok &= expect(
+        hm::play_tracker::largest_count_after_role_filter(
+            test.boxes, test.keep, test.count) == test.remaining,
+        "Only excluded roles inside the original largest N consume slots");
+  }
   hm::play_tracker::PlayTrackerConfig config;
   hm::play_tracker::AllLivingBoxConfig live;
   live.arena_box = hm::BBox(0, 0, 2000, 1000);
@@ -103,6 +153,19 @@ int main() {
   ok &= expect(
       result.final_cluster_box.right == 100,
       "Fallback for three players excludes oversized players from play framing");
+  ok &= expect(
+      tracker.forward(ids, tracked, false, 0)
+          .size_ignored_tracking_boxes.empty(),
+      "A referee can consume this frame's entire largest count");
+  ok &= expect(
+      tracker.snapshot().config.ignore_largest_bbox_count == 2 &&
+          tracker.forward(ids, tracked).size_ignored_tracking_boxes.size() == 2,
+      "Per-frame selection must not change persistent tuning or the next frame");
+  auto old = tracker.snapshot();
+  old.implementation = hm::play_tracker::kPlayTrackerSnapshotBeforeRoleSize;
+  ok &= expect(
+      bool(hm::play_tracker::PlayTracker::from_snapshot(old)),
+      "Previous role-first checkpoints remain readable");
   tracker.set_player_size_filter(0, false, 100);
   ok &= expect(
       tracker.forward(ids, tracked).size_ignored_tracking_boxes.empty(),

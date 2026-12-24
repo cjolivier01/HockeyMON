@@ -15,6 +15,8 @@ namespace play_tracker {
 // changes incompatibly. Persistence is explicit fields, never object bytes.
 inline constexpr uint32_t kPlayTrackerSnapshotSchema = 3;
 inline constexpr const char* kPlayTrackerSnapshotImplementation =
+    "hockeymon-play-tracker-2026-12-role-size-v3";
+inline constexpr const char* kPlayTrackerSnapshotBeforeRoleSize =
     "hockeymon-play-tracker-2026-12-rink-units-v2";
 
 struct LivingBoxSnapshot {
