@@ -807,7 +807,8 @@ void validate_snapshot(const PlayTrackerSnapshot& snapshot) {
       "unsupported schema version");
   require(
       (snapshot.schema_version >= 2 &&
-       snapshot.implementation == kPlayTrackerSnapshotImplementation) ||
+       (snapshot.implementation == kPlayTrackerSnapshotImplementation ||
+        snapshot.implementation == kPlayTrackerSnapshotBeforeRoleSize)) ||
           (snapshot.schema_version == 1 &&
            snapshot.implementation ==
                "hockeymon-play-tracker-2026-09-replay-v1"),

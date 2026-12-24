@@ -2030,6 +2030,7 @@ void init_play_tracker(::pybind11::module_& m) {
           py::arg("tracking_ids"),
           py::arg("tracking_boxes"),
           py::arg("debug_to_stdout") = false,
+          py::arg("largest_count") = py::none(),
           py::call_guard<py::gil_scoped_release>())
       .def("replay_checkpoint", [](const PlayTracker& tracker) {
         return hm::play_tracker::serialize_snapshot(tracker.snapshot());

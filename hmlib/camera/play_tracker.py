@@ -1241,6 +1241,38 @@ class PlayTracker(torch.nn.Module):
                     self._apply_ui_controls,
                 )
             role_keep = self._play_role_mask(online_ids, track_inst)
+            largest_count = self._cam_ignore_largest_count if self._cam_ignore_largest else 0
+            subject_size_keep = None
+            if self._playtracker is None or self._rink_guide is not None:
+                size_keep = player_size_exclusion_mask(
+                    online_tlwhs,
+                    largest_count,
+                    self._cam_ignore_oversized,
+                    self._cam_oversized_percent,
+                    role_keep,
+                )
+                subject_size_keep = size_keep[role_keep]
+            # The native camera already consumes CPU track metadata. Rank before
+            # dropping roles and pass only the remaining count, without changing
+            # persistent tuning or checkpoint configuration.
+            native_largest_count = 0
+            if self._playtracker is not None and largest_count:
+                # Rank the same float TLBR geometry consumed by native BBox.
+                native_boxes = online_bboxes_tlbr.float()
+                dimensions = native_boxes[:, 2:] - native_boxes[:, :2]
+                areas = dimensions[:, 0] * dimensions[:, 1]
+                order = torch.argsort(areas, descending=True, stable=True)
+                native_largest_count = int(role_keep[order[:largest_count]].sum().item())
+            ranking_tracks = None
+            if self._playtracker is not None and self._native_replay_base is not None:
+                ranking_tracks = [
+                    [int(tid), *box]
+                    for tid, box in zip(
+                        online_ids.detach().cpu().tolist(),
+                        online_bboxes_tlbr.detach().float().cpu().tolist(),
+                    )
+                    if tid >= 0
+                ]
             online_ids = online_ids[role_keep]
             online_bboxes_tlbr = online_bboxes_tlbr[role_keep]
             online_tlwhs = online_tlwhs[role_keep]
@@ -1287,6 +1319,7 @@ class PlayTracker(torch.nn.Module):
                                 [tid, box.left, box.top, box.right, box.bottom]
                                 for tid, box in zip(tracking_ids, online_bboxes)
                             ],
+                            "ranking_tracks": ranking_tracks,
                             "checkpoint": (
                                 self._playtracker.replay_checkpoint()
                                 if self._frame_counter % 60 == 1 or policy_event is not None
@@ -1299,7 +1332,9 @@ class PlayTracker(torch.nn.Module):
                             ),
                         }
                     )
-                playtracker_results = self._playtracker.forward(tracking_ids, online_bboxes)
+                playtracker_results = self._playtracker.forward(
+                    tracking_ids, online_bboxes, largest_count=native_largest_count
+                )
                 for msg in getattr(playtracker_results, "log_messages", []):
                     try:
                         text = msg.message
@@ -1421,12 +1456,7 @@ class PlayTracker(torch.nn.Module):
             else:
                 largest_bbox = None
                 if len(online_tlwhs):
-                    mask = player_size_exclusion_mask(
-                        online_tlwhs,
-                        self._cam_ignore_largest_count if self._cam_ignore_largest else 0,
-                        self._cam_ignore_oversized,
-                        self._cam_oversized_percent,
-                    )
+                    mask = subject_size_keep
                     online_tlwhs = online_tlwhs[mask]
                     online_ids = online_ids[mask]
 
@@ -1569,12 +1599,7 @@ class PlayTracker(torch.nn.Module):
             # Guidance consumes exactly the camera subjects, while drawing uses every track.
             guide_ids, guide_tlwhs = online_ids, online_tlwhs
             if self._rink_guide is not None and self._playtracker is not None:
-                guide_keep = player_size_exclusion_mask(
-                    guide_tlwhs,
-                    self._cam_ignore_largest_count if self._cam_ignore_largest else 0,
-                    self._cam_ignore_oversized,
-                    self._cam_oversized_percent,
-                )
+                guide_keep = subject_size_keep
                 guide_ids, guide_tlwhs = guide_ids[guide_keep], guide_tlwhs[guide_keep]
             online_ids, online_bboxes_tlbr, online_tlwhs = display_tracks
             # Maybe draw trajectories...

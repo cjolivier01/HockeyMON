@@ -51,3 +51,8 @@ optional pose-to-detector graphs do not erase the selected model's roles.
 
 Assets and provenance:
 https://github.com/cjolivier01/HockeyMONStream/releases/tag/pretrained-assets-v1
+
+Largest-person selection ranks everyone before these camera-only role exclusions.
+An excluded referee or goalie in the largest N consumes that slot; a smaller
+excluded person does not. See [player size filtering](player-size-filtering.md)
+for ties, sparse frames and the separate percentage filter.

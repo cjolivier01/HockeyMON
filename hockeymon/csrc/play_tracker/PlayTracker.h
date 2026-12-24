@@ -85,10 +85,13 @@ class PlayTracker : public IBreakawayAdjuster {
   PlayTracker(PlayTracker&&) = delete;
   PlayTracker& operator=(PlayTracker&&) = delete;
 
+  // largest_count is a frame-local count after roles have consumed any of the
+  // original largest-N slots. Omitting it retains the configured count.
   PlayTrackerResults forward(
       std::vector<size_t>& tracking_ids,
       std::vector<BBox>& tracking_boxes,
-      bool debug_to_stdout = false);
+      bool debug_to_stdout = false,
+      std::optional<int> largest_count = std::nullopt);
 
   void set_bboxes(const std::vector<BBox>& bboxes);
   // TODO: this can be done via living box's get_size_scale()
