@@ -1221,6 +1221,44 @@ rink:
     camera_model: null       # path to camera checkpoint (.pt)
     camera_window: 8
 
+    # A Program camera planned over a whole recorded run instead of following the
+    # play as it comes: it stands still while the play stays near, and leaves
+    # early for where the play goes. It needs the run's telemetry, with
+    # telemetry.reuse.mode: tracks, and takes that run's play target (its `fast`
+    # camera). The follower's settings above do not reach it.
+    look_ahead:
+      enabled: false
+      # The frame's centre stays within this share of the frame's width (height,
+      # for tilt) of the play target's centre. A larger zone stands still longer
+      # and trails further on a long pan.
+      hold: 0.12
+      # The frame holds this centred share of the play target's box.
+      contain: 1.0
+      # The frame may be this share narrower, and this share wider, than the
+      # play needs. A wider band changes zoom less often.
+      zoom_tight: 0.15
+      zoom_wide: 0.35
+      # A stretch that one position fits is held still when it is this long.
+      min_hold_seconds: 2.0
+      # Frame widths a second: a move between two holds with no room between
+      # them, and the most at any time. The recorded camera's 99th percentile
+      # is 0.46.
+      pan_speed: 0.25
+      pan_max_speed: 0.45
+      # The same for the zoom, in the logarithm of the frame's width a second.
+      zoom_speed: 0.2
+      zoom_max_speed: 0.35
+      # The window each planned path is eased with, so a move starts and stops
+      # without a jerk. Each tenth of a second costs under two points of
+      # stillness.
+      ease_seconds: 0.5
+      # The camera aims where the play target will be this much later.
+      lead_seconds: 0.25
+      # The planned camera's average frame width as a share of the recorded
+      # camera's. 1 keeps the recording's zoom: stillness is not bought with a
+      # wider shot.
+      zoom: 1.0
+
     #
     # Configuration for breakaways
     #
