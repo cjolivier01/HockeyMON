@@ -4,7 +4,8 @@
 # setup and starts bazelisk itself, and build_deps.sh, which starts bazel/bazel.sh. No Bazel is
 # started: bazelisk, the Bazel it would name, the installer and the environment's python are
 # stand-ins. The python3 the rule asks is this host's /usr/bin/python3, steered by what its answer
-# follows: HOME, which is a directory of this test's in every case, and PYTHONUSERBASE.
+# follows: PYTHONUSERBASE and HOME, which is a directory of this test's in every case but the one
+# that starts the wrapper with no environment at all.
 
 set -euo pipefail
 
@@ -307,8 +308,10 @@ expected_path="${fake_conda}/bin:${users_scripts:+${fake_home}/.local/bin:}/usr/
 callers_path="${fake_bin}:/caller/own/bin:${fake_conda}/bin:/usr/local/bin:/usr/bin:/bin"
 
 # A stand-in checkout whose installer writes down each run and installs only where a case tells it
-# to. The setup names the installer relative to the directory a launch starts in, so every case
-# that sources the setup starts here, and none can reach a real installer.
+# to. The setup names the installer relative to the directory a launch starts in, so no case
+# sources the setup in the directory the test is run in: each starts in a directory of this test's
+# own, here where a case is to see whether the installer ran, and elsewhere in directories that
+# hold none. None can reach a real installer.
 standin="${tmp_root}/no-bazelisk"
 mkdir -p "${standin}/scripts"
 cat > "${standin}/scripts/install_bazelisk.sh" << STUB
@@ -358,8 +361,8 @@ assert_eq "${fake_bin}/bazelisk" "$(sed -n 3p "${tmp_root}/setup")" "bazelisk by
 assert_eq "/profile/own/lib" "$(sed -n 4p "${tmp_root}/setup")" "the profile's LD_LIBRARY_PATH"
 assert_eq 1 "$(sed -n 5p "${tmp_root}/setup")" "HM_BAZELISK exported to what the caller starts"
 
-# What it starts gets that PATH from a caller that had none to hand on, too. Such a caller names
-# bazelisk itself, having no PATH to find it on.
+# What it starts gets that PATH from a caller that had none to hand on, too. bash gives itself a
+# PATH then and does not export it; such a caller names bazelisk itself.
 (cd "${standin}" && env -i CONDA_PREFIX="${fake_conda}" HOME="${fake_home}" LOGNAME=hm-test USER=hm-test \
   SHELL=/bin/bash HM_BAZELISK="${fake_bin}/bazelisk" /bin/bash -c "source '${repo_root}/.bazel_setup.sh' > /dev/null 2>&1
 /usr/bin/env") > "${tmp_root}/setup-environment"
