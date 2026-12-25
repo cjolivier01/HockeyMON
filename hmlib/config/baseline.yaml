@@ -268,6 +268,10 @@ hstream_ui:
     play_when_ready: true
   highlights:
     base_name: highlights
+    # Seconds of the clip Highlights adds for a goal of the scoreboard timeline: three quarters before the goal.
+    goal_seconds: 20
+    # The same for a goal whose clock ran through it. It is placed by when the board changed, so it is longer.
+    unanchored_goal_seconds: 30
   stitching_experiments:
     prefer_player_frames: true
     scan_duration_seconds: 60
@@ -985,6 +989,22 @@ rink:
       per_second: 1
       # Print each published reading as JSON for debugging.
       log: false
+      # Keep a run's published readings with its archives, as <game-id>_scoreboard-N.jsonl.
+      record: false
+      # The most a run keeps, and the most a reader of such a file takes. Readings past it are dropped and counted.
+      record_max_bytes: 67108864
+    # How goals, penalties and periods are read from the readings a run kept. Seconds.
+    events:
+      # A score one above the last, or one more penalty clock, holds this long before it counts.
+      confirm_seconds: 5
+      # Any other change of a score holds this long: a correction, a board set for the next game.
+      correction_seconds: 20
+      # A game clock that shows one value this long stands.
+      clock_standing_seconds: 2.5
+      # Readings further apart than this leave the time of a change between them unknown.
+      gap_seconds: 10
+      # With the game clock running at a change, the play is taken to be this long before it.
+      running_clock_lead_seconds: 5
     # Optional independent scoreboard source. It never enters the stitcher.
     camera:
       enabled: false
