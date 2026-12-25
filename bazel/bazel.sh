@@ -54,7 +54,7 @@ for arg in "$@"; do
 
   workspace_link="${BAZEL_WORKSPACE_ROOT}/bazel-$(basename "${BAZEL_WORKSPACE_ROOT}")"
   if [[ -L "${workspace_link}" ]]; then
-    if ! expected_execution_root="$(bazelisk info execution_root --color=no 2>/dev/null)"; then
+    if ! expected_execution_root="$("${HM_BAZELISK}" info execution_root --color=no 2>/dev/null)"; then
       printf '%s\n' \
         "Warning: could not determine Bazel's execution root; leaving ${workspace_link} unchanged." >&2
     elif [[ "$(readlink -f "${workspace_link}" || true)" != "${expected_execution_root}" ]]; then
@@ -82,8 +82,8 @@ for i in "${!args[@]}"; do
   if [[ "${args[$i]}" == "--" ]]; then
     before=("${args[@]:0:i}")
     after=("${args[@]:i+1}")
-    exec bazelisk "${before[@]}" ${BAZEL_FLAGS} -- "${after[@]}"
+    exec "${HM_BAZELISK}" "${before[@]}" ${BAZEL_FLAGS} -- "${after[@]}"
   fi
 done
 
-exec bazelisk "${args[@]}" ${BAZEL_FLAGS}
+exec "${HM_BAZELISK}" "${args[@]}" ${BAZEL_FLAGS}

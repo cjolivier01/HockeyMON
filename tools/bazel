@@ -1,0 +1,19 @@
+#!/bin/sh
+# Bazelisk runs this file in place of the Bazel it selected, which it names in BAZEL_REAL, wherever
+# it is started in this checkout: by bazel/bazel.sh, by a script or by hand. Bazel gets the PATH
+# bazel/path.sh describes and nothing else of the caller's.
+#
+# BAZELISK_SKIP_WRAPPER=1 makes Bazelisk start Bazel without this file.
+
+: "${BAZEL_REAL:?tools/bazel is started by bazelisk, which names the Bazel to run in BAZEL_REAL}"
+
+# The rule is beside this file's directory, wherever Bazelisk or a person starts it from.
+case "$0" in
+  */*) rule="${0%/*}/../bazel/path.sh" ;;
+  *) rule="../bazel/path.sh" ;;
+esac
+# shellcheck source=bazel/path.sh
+. "${rule}"
+PATH="$(hm_bazel_path)"
+export PATH
+exec "${BAZEL_REAL}" "$@"

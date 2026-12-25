@@ -1,0 +1,2 @@
+# tools/bazel is the wrapper Bazelisk runs in place of the Bazel it selected.
+exports_files(["bazel"])

@@ -1,6 +1,8 @@
 exports_files(
     [
         ".bazel_setup.sh",
+        "build_deps.sh",
+        "expunge",
         "LICENSE",
         "LICENSING.md",
         "Pipfile",

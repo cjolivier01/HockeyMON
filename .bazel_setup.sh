@@ -1,11 +1,6 @@
 #
 # Bazel-related utility code to be sourced by build scripts
 #
-if [ ! -e "$(which bazelisk)" ]; then
-  echo "Need to install bazelisk."
-  ./scripts/install_bazelisk.sh
-fi
-
 resolve_conda_prefix() {
   local prefix derived_prefix python_bin
 
@@ -158,18 +153,7 @@ if [ "$CPU" == "x86_64" ]; then
   CPU="k8"
 fi
 
-# Get a clean "login" PATH from your login shell
-LOGIN_SHELL="${SHELL:-/bin/bash}"
-LOGIN_PATH=$(
-  env -i HOME="$HOME" USER="$USER" LOGNAME="$LOGNAME" \
-    "$LOGIN_SHELL" -lc 'printf %s "$PATH"'
-)
-
-# Maybe add the current conda env
-if [ ! -z "${CONDA_PREFIX}" ]; then
-  LOGIN_PATH="${CONDA_PREFIX}/bin:${LOGIN_PATH}"
-fi
-
+# The profile's variables other than PATH reach Bazel as before, LD_LIBRARY_PATH among them.
 if [ -e "${HOME}/.profile" ]; then
   restore_nounset=0
   case "$-" in
@@ -178,17 +162,69 @@ if [ -e "${HOME}/.profile" ]; then
       set +u
       ;;
   esac
-  PATH="${LOGIN_PATH}"
   source "${HOME}/.profile"
   if [ "${restore_nounset}" -eq 1 ]; then
     set -u
   fi
-  LOGIN_PATH="${PATH}"
 fi
 
-# echo "LOGIN_PATH=${LOGIN_PATH}"
+source "$(dirname "${BASH_SOURCE[0]}")/bazel/path.sh"
 
-BAZEL_FLAGS="--action_env=PATH=${LOGIN_PATH} --repo_env=PATH=${LOGIN_PATH}"
+# bazelisk by its path, found before PATH is replaced, because the PATH Bazel gets need not hold
+# it. It is looked for in the directories of the caller's PATH with what the profile put in front
+# of it, then in those of the PATH Bazel gets, then in those of a login shell's PATH. bazel/bazel.sh
+# and expunge used to start it by name under that last one, with the profile's directories in
+# front, where there was a ~/.profile; it holds /usr/local/bin, where scripts/install_bazelisk.sh
+# puts it. The login shell is started only when the first two have none. What counts is a file
+# that can be executed: not a shell function of that name, a directory, or a file without the
+# permission, any of which is passed by for the next directory. A caller that sourced this file
+# before it starts bazel/bazel.sh has it sourced again under the new PATH, and hands the answer on.
+hm_bazelisk_in() {
+  local directory rest="$1:"
+  while [ -n "${rest}" ]; do
+    directory="${rest%%:*}"
+    rest="${rest#*:}"
+    case "${directory}" in
+      "") directory="${PWD}" ;;
+      /*) ;;
+      *) directory="${PWD}/${directory}" ;;
+    esac
+    if [ -f "${directory}/bazelisk" ] && [ -x "${directory}/bazelisk" ]; then
+      printf '%s\n' "${directory}/bazelisk"
+      return 0
+    fi
+  done
+  return 1
+}
+hm_find_bazelisk() {
+  local login_path
+  hm_bazelisk_in "${PATH}:$(hm_bazel_path)" && return 0
+  login_path="$(env -i HOME="${HOME}" USER="${USER:-}" LOGNAME="${LOGNAME:-}" \
+    "${SHELL:-/bin/bash}" -lc 'printf %s "$PATH"' 2> /dev/null)" || return 1
+  hm_bazelisk_in "${login_path}"
+}
+if [ -z "${HM_BAZELISK:-}" ] || [ ! -f "${HM_BAZELISK}" ] || [ ! -x "${HM_BAZELISK}" ]; then
+  HM_BAZELISK="$(hm_find_bazelisk || true)"
+  if [ -z "${HM_BAZELISK}" ]; then
+    echo "Need to install bazelisk."
+    ./scripts/install_bazelisk.sh
+    HM_BAZELISK="$(hm_find_bazelisk || true)"
+  fi
+  if [ -z "${HM_BAZELISK}" ]; then
+    die_bazel_setup "bazelisk is not on PATH, nor in a directory of the PATH Bazel is given ($(hm_bazel_path)), nor on a login shell's PATH." ||
+      return 1 2>/dev/null || exit 1
+  fi
+fi
+export HM_BAZELISK
+
+# Bazel gets the PATH of bazel/path.sh and nothing else of the caller's or the profile's. It stays
+# in force for what this file and its callers look up from here on, so that they find what Bazel
+# will. The conda environment in it is CONDA_PREFIX as resolved above: with none set, that is the
+# environment of the `python` on the caller's PATH, so there the caller's PATH still chooses.
+PATH="$(hm_bazel_path)"
+export PATH
+
+BAZEL_FLAGS="--action_env=PATH=${PATH} --repo_env=PATH=${PATH}"
 # The overrides of a ROCm host's sibling checkouts, collected below.
 # bazel/bazel.sh adds them when it builds this workspace. Another workspace it
 # drives, external/hugin, has no such repositories, and Bazel 9 refuses an
@@ -213,7 +249,6 @@ if [ "${TORCH_BACKEND}" = "rocm" ]; then
   if [ -n "${ROCM_ROOT}" ]; then
     export ROCM_PATH="${ROCM_ROOT}"
     export HIP_PATH="${ROCM_ROOT}"
-    LOGIN_PATH="${ROCM_ROOT}/bin:${LOGIN_PATH}"
     BAZEL_FLAGS="${BAZEL_FLAGS} --repo_env=ROCM_PATH=${ROCM_ROOT} --repo_env=HIP_PATH=${ROCM_ROOT}"
     BAZEL_FLAGS="${BAZEL_FLAGS} --action_env=ROCM_PATH=${ROCM_ROOT} --action_env=HIP_PATH=${ROCM_ROOT}"
   fi

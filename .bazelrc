@@ -83,9 +83,11 @@ build --host_features=-set_soname
 # every target. Bazel 6 compiled nothing at build time.
 build --@rules_python//python/config_settings:precompile=force_disabled
 
-# Bazel 9 gives actions and tests a fixed environment. Until then they got the
-# caller's PATH and LD_LIBRARY_PATH; bazel/bazel.sh sources ~/.profile to build
-# that environment, so its LD_LIBRARY_PATH reached every test.
+# Bazel 9 gives actions and tests a fixed environment. They get the PATH and
+# LD_LIBRARY_PATH Bazel is started with, as they did until then. That PATH is
+# the one bazel/path.sh describes: tools/bazel and bazel/bazel.sh both start
+# Bazel with it and with nothing else of the caller's PATH. bazel/bazel.sh also
+# sources ~/.profile, so its LD_LIBRARY_PATH reaches every test.
 build --noincompatible_strict_action_env
 
 # Bazel 9 gives a test its temporary directory as HOME. Bazel 6 left HOME unset,
