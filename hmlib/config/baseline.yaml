@@ -268,6 +268,10 @@ hstream_ui:
     play_when_ready: true
   highlights:
     base_name: highlights
+    # Seconds of the clip Highlights adds for a goal of the scoreboard timeline: three quarters before the goal.
+    goal_seconds: 20
+    # The same for a goal whose clock ran through it. It is placed by when the board changed, so it is longer.
+    unanchored_goal_seconds: 30
   stitching_experiments:
     prefer_player_frames: true
     scan_duration_seconds: 60
@@ -985,6 +989,46 @@ rink:
       per_second: 1
       # Print each published reading as JSON for debugging.
       log: false
+      # Keep a run's published readings with its archives, as <game-id>_scoreboard-N.jsonl.
+      record: false
+      # The most a run keeps, which is the size of the file it writes: 1024 to 67108864 bytes, which is also the
+      # most a reader reads. Readings past it are dropped and counted.
+      record_max_bytes: 67108864
+    # How goals, penalties and periods are read from the readings a run kept. Seconds.
+    events:
+      # A score one above the last, or a penalty clock that lights, holds this long before it counts.
+      confirm_seconds: 5
+      # Any other change of a score holds this long: a correction, a board set for the next game.
+      correction_seconds: 20
+      # A game clock that shows one value this long stands.
+      clock_standing_seconds: 2.5
+      # Readings further apart than this leave the time of a change between them unknown.
+      gap_seconds: 10
+      # With the game clock running at a change, the play is taken to be this long before it.
+      running_clock_lead_seconds: 5
+      # A clock that had stood for longer than this when the board changed did not stop for the change: a
+      # shootout, a board whose clock is not run. The change is then placed as with a running clock.
+      clock_stop_age_seconds: 90
+      # A clock in whole seconds can show this much more or less than the time between two readings accounts for.
+      clock_slack_seconds: 1.5
+      # A penalty clock counts with the game clock. This much between the two is still the same penalty.
+      penalty_slack_seconds: 3
+      # How long a penalty row can go unread and still be the penalty it showed, where no game clock says.
+      penalty_unread_seconds: 60
+      # A penalty row seen longer ago than this says nothing about a row that lights now.
+      penalty_memory_seconds: 600
+      # A period starts with the clock at a whole minute, and at no less than this.
+      shortest_period_seconds: 60
+      # Both scores set to nothing within this of each other are a board set for another game.
+      board_reset_seconds: 120
+      # A score that is back, within this, at the value it fell from was read wrong in between.
+      misread_seconds: 120
+      # The board names the period it plays within this of the play's start, and an event's period is the one the
+      # board showed within this of the event.
+      period_named_seconds: 30
+      # A game clock that leaves the value it stood at for another countdown, a timeout's, and is set back to that
+      # value within this stood all the while.
+      timeout_seconds: 180
     # Optional independent scoreboard source. It never enters the stitcher.
     camera:
       enabled: false
