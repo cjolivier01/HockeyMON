@@ -1253,8 +1253,8 @@ rink:
     look_ahead:
       enabled: false
       # The frame's centre stays within this share of the frame's width (height,
-      # for tilt) of the play target's centre. A larger zone stands still longer
-      # and trails further on a long pan.
+      # for tilt) of where the play target's centre will be lead_seconds later.
+      # A larger zone stands still longer and trails further on a long pan.
       hold: 0.12
       # The frame holds this centred share of the play target's box.
       contain: 1.0
@@ -1268,8 +1268,9 @@ rink:
       # speed each give up to this share of their length to it.
       hold_give: 0.4
       # Frame widths a second: a move between two holds with no room between
-      # them, and the most between any two frames. The recorded camera's 99th
-      # percentile is 0.46. The move's speed is at most the fastest.
+      # them, and the most between any two frames. While it pans in active
+      # play, the recorded camera's 99th percentile is 0.46. The move's speed
+      # is at most the fastest.
       pan_speed: 0.25
       pan_max_speed: 0.45
       # The same for the zoom, in the logarithm of the frame's width a second.
