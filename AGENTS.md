@@ -151,11 +151,11 @@
 - The shared `rink.camera.look_ahead` block belongs to native HStream's look-ahead
   camera: a Program frame planned over a whole recorded run for a launch that
   replays that run's tracks. It holds `enabled`, which ships `false`, and the
-  twelve values of the plan; none has a compiled-in fallback there. The Python
+  fourteen values of the plan; none has a compiled-in fallback there. The Python
   runner does not read `telemetry.reuse` and has no planner: a run that replays
   tracks with `--input-tracking-data` still shows the follower, and
   `enabled: true` is accepted and ignored. The block travels where every
   `rink.camera` key does: the operator settings catalog
-  (`hmlib/ui/runtime_setup.py`) lists its thirteen keys, and a recording's
+  (`hmlib/ui/runtime_setup.py`) lists its fifteen keys, and a recording's
   camera-policy event carries it. Keep the defaults synchronized. See HStream's
   `docs/look-ahead-camera.md`.
