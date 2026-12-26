@@ -1026,6 +1026,9 @@ rink:
       # The board names the period it plays within this of the play's start, and an event's period is the one the
       # board showed within this of the event.
       period_named_seconds: 30
+      # A game clock that leaves the value it stood at for another countdown, a timeout's, and is set back to that
+      # value within this stood all the while.
+      timeout_seconds: 180
     # Optional independent scoreboard source. It never enters the stitcher.
     camera:
       enabled: false
