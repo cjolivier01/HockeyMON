@@ -1261,16 +1261,21 @@ rink:
       zoom_wide: 0.35
       # A stretch that one position fits is held still when it is this long.
       min_hold_seconds: 2.0
+      # Two holds with too little time between them for a move at the move's
+      # speed each give up to this share of their length to it.
+      hold_give: 0.4
       # Frame widths a second: a move between two holds with no room between
-      # them, and the most at any time. The recorded camera's 99th percentile
-      # is 0.46.
+      # them, and the most between any two frames. The recorded camera's 99th
+      # percentile is 0.46. The move's speed is at most the fastest.
       pan_speed: 0.25
       pan_max_speed: 0.45
       # The same for the zoom, in the logarithm of the frame's width a second.
+      # The fastest is at most twice the pan's: a frame at the arena's edge
+      # moves its centre by half of what its width changes by.
       zoom_speed: 0.2
       zoom_max_speed: 0.35
       # The window each planned path is eased with, so a move starts and stops
-      # without a jerk. Each tenth of a second costs under two points of
+      # without a jerk. Each tenth of a second costs about two points of
       # stillness.
       ease_seconds: 0.5
       # The camera aims where the play target will be this much later.
@@ -1279,6 +1284,10 @@ rink:
       # camera's. 1 keeps the recording's zoom: stillness is not bought with a
       # wider shot.
       zoom: 1.0
+      # The recorded camera's width is averaged over the frames with at least
+      # this many tracked players, where the recording has any: play, not a
+      # stoppage's wide shot.
+      active_play_tracks: 8
 
     #
     # Configuration for breakaways
