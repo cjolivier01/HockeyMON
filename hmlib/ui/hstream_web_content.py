@@ -749,9 +749,11 @@ def telemetry(fd, request, context):
 def companion(fd, name, context):
     # The label after the role is descriptive. The earliest role in a name is its schema, so that
     # legacy prefix matching never passes over the artifact's role and reads label text as one.
-    # Two dashes stand before no role: a name that has them there is not read.
+    # A name that holds two dashes is not read: it is of the form that put a label behind them.
+    if "--" in name:
+        raise ValueError("Unsupported Program metadata schema")
     data = read_fd(fd, MAX_METADATA)
-    if re.fullmatch(r"(?:.*[-_])?(?<!--)rink_mask_[0-9]+" + LABEL + r"?\.png", name):
+    if re.fullmatch(r"(?:.*[-_])?rink_mask_[0-9]+" + LABEL + r"?\.png", name):
         result = png(data)
         if (
             context.get("geometries")
@@ -764,8 +766,7 @@ def companion(fd, name, context):
         # separate admission contract (and repeated output roles) before adoption.
         raise ValueError("Segmented Program recordings are not admitted")
     match = re.fullmatch(
-        r"(?:.*?[-_])??(?<!--)"
-        r"(tracking|detections|camera|camera_fast|pose|poses|actions|camera_policy|camera_fast_policy)"
+        r"(?:.*?[-_])??(tracking|detections|camera|camera_fast|pose|poses|actions|camera_policy|camera_fast_policy)"
         + LABEL
         + r"?\.csv",
         name,

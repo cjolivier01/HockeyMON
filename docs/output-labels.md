@@ -36,7 +36,9 @@ writes: `…_output`, `…_output-with-audio`, `…_telemetry`, `tracking`,
 `hstream_replay` and the like. The label's part is one pattern,
 `hmlib.utils.output_label.PUBLISHED_LABEL`: a dash, then a word of letters,
 digits and underscores that holds at least one character that is not a digit.
-Every reader here uses that constant. HockeyMONStream
+Every reader here uses that constant, but for the output-content helper
+(`hmlib/ui/hstream_web_content.py`), which the browser service mirrors and which
+keeps a copy of the text that a test holds equal. HockeyMONStream
 (`hm::output_label::kPublishedPattern`) and the browser service
 (`stream.artifact_names.PUBLISHED_LABEL`) keep the same text.
 
