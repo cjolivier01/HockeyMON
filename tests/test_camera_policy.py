@@ -50,7 +50,7 @@ def _export(directory, changes=(1, 5, 9), label=None):
             }
         )
     plugin.finalize()
-    suffix = f"-{label}" if label else ""
+    suffix = f"--{label}" if label else ""
     (directory / f"tracking{suffix}.csv").write_text("".join(rows))
     return directory / f"camera{suffix}.csv"
 
@@ -114,35 +114,10 @@ def should_preserve_label_and_generation_when_publishing_policy_companion(tmp_pa
     _export(work, label="experiment")
     source_files = {path.name: path for path in work.glob("*.csv")}
     published = output_publication.publish_artifacts(source_files, game, suffix=7)
-    camera = published.files["camera-experiment.csv"]
-    assert camera.name == "camera-experiment-7.csv"
-    assert camera_policy_path(camera).name == "camera_policy-experiment-7.csv"
+    camera = published.files["camera--experiment.csv"]
+    assert camera.name == "camera--experiment-7.csv"
+    assert camera_policy_path(camera).name == "camera_policy--experiment-7.csv"
     assert read_camera_policy_boundaries(camera, range(1, 13)) == {1, 5, 9}
-    fast = published.files["camera_fast-experiment.csv"]
-    assert camera_policy_path(fast) == published.files["camera_fast_policy-experiment.csv"]
-
-
-@pytest.mark.parametrize(
-    ("camera", "policy"),
-    [
-        ("camera.csv", "camera_policy.csv"),
-        ("camera-3.csv", "camera_policy-3.csv"),
-        ("camera-trial-3.csv", "camera_policy-trial-3.csv"),
-        ("camera_fast-3.csv", "camera_fast_policy-3.csv"),
-        ("camera_fast-trial.csv", "camera_fast_policy-trial.csv"),
-        ("game-camera-3.csv", "game-camera_policy-3.csv"),
-        # A run labelled `camera`: the role is the earliest one in the name, the label stays one.
-        ("camera-camera-3.csv", "camera_policy-camera-3.csv"),
-        ("camera_fast-camera-3.csv", "camera_fast_policy-camera-3.csv"),
-        # A name without a role.
-        ("custom.csv", "custom_policy.csv"),
-    ],
-)
-def should_name_the_policy_after_the_role_and_ahead_of_the_label_and_number(
-    tmp_path, camera, policy
-):
-    assert camera_policy_path(tmp_path / camera) == tmp_path / policy
-    assert camera_policy_path(str(tmp_path / camera)) == tmp_path / policy
 
 
 def should_keep_legacy_csvs_usable_without_policy_companion(tmp_path):

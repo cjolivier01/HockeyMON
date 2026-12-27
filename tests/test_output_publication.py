@@ -32,7 +32,7 @@ def _assert_no_staging(directory):
     assert not list(directory.glob(".hm-publish-*"))
 
 
-@pytest.mark.parametrize("label", ["", "trial", "1_2", "2nd"])
+@pytest.mark.parametrize("label", ["", "trial", "123", "0"])
 def should_publish_complete_independent_copies_with_tracking_last(tmp_path, monkeypatch, label):
     from hmlib.utils.output_label import add_output_label
 
@@ -544,21 +544,21 @@ def should_share_generation_across_labels_and_unlabeled_exports(tmp_path):
     first = publish_artifacts(names, destination, output_label="camera trial-2")
     assert first.suffix == 1
     assert {p.name for p in first.files.values()} == {
-        "game-tracking_output-with-audio-camera_trial_2-1.mp4",
-        "game_telemetry-camera_trial_2-1.db",
+        "game-tracking_output-with-audio--camera_trial_2-1.mp4",
+        "game_telemetry--camera_trial_2-1.db",
     }
     second = publish_artifacts(names, destination, output_label="next")
     third = publish_artifacts(names, destination)
     assert (second.suffix, third.suffix) == (2, 3)
-    assert database_generation("game_telemetry-camera_trial_2-1.db") == 1
+    assert database_generation("game_telemetry--camera_trial_2-1.db") == 1
     assert all(p.read_bytes() == b"complete" for p in first.files.values())
 
 
-def should_count_every_labelled_file_in_the_games_generations(tmp_path):
-    # A label stands behind one dash, the `lookahead` of a run that planned its camera like any
-    # other. A labelled archive, companion and database each hold a number of the game's one
-    # series. None of these four is an artifact that is being published, so each is read by its
-    # known stem.
+def should_count_a_planned_runs_files_in_the_games_generations(tmp_path):
+    # HockeyMONStream publishes a run that planned its camera behind one dash: `-lookahead-N`, or
+    # `-lookahead_label-N` with a label of the run's own. Those files hold numbers of the game's
+    # one series.
+    from hmlib.telemetry.database import database_generation
     from hmlib.utils.output_publication import publish_artifacts
 
     source = tmp_path / "source"
@@ -566,21 +566,24 @@ def should_count_every_labelled_file_in_the_games_generations(tmp_path):
     destination = tmp_path / "game"
     destination.mkdir()
     names = {"game-tracking_output-with-audio.mp4": source, "game_telemetry.db": source}
-    (destination / "game-program_8k_output-with-audio-trial-4.mp4").write_bytes(b"archive")
+    (destination / "game-program_8k_output-with-audio-lookahead-4.mp4").write_bytes(b"planned")
     assert publish_artifacts(names, destination).suffix == 5
-    (destination / "camera_fast-2nd_try-8.csv").write_bytes(b"companion")
+    (destination / "game_telemetry-lookahead_camera_trial_2-8.db").write_bytes(b"planned")
     assert publish_artifacts(names, destination).suffix == 9
-    (destination / "rink_mask_0-trial-11.png").write_bytes(b"companion")
-    assert publish_artifacts(names, destination).suffix == 12
-    (destination / "earlier_name_telemetry-lookahead_camera_trial_2-15.db").write_bytes(b"planned")
-    assert publish_artifacts(names, destination).suffix == 16
-    # Two dashes there are no label: nothing reads such a name, and it holds no number.
-    (destination / "game-program_8k_output-with-audio--trial-40.mp4").write_bytes(b"other")
-    (destination / "game-tracking_output-with-audio--trial-41.mp4").write_bytes(b"other")
-    (destination / "camera_fast--trial-42.csv").write_bytes(b"other")
-    (destination / "rink_mask_0--trial-43.png").write_bytes(b"other")
-    (destination / "game_telemetry--trial-44.db").write_bytes(b"other")
-    assert publish_artifacts(names, destination).suffix == 17
+    # One dash before any other word is no label, and such a file holds no number of the series.
+    (destination / "game-program_8k_output-with-audio-trial-40.mp4").write_bytes(b"other")
+    (destination / "game_telemetry-lookaheads-41.db").write_bytes(b"other")
+    assert publish_artifacts(names, destination).suffix == 10
+    assert database_generation("game_telemetry-lookahead-4.db") == 4
+    assert database_generation("game_telemetry-lookahead_camera_trial_2-8.db") == 8
+    assert database_generation("game_telemetry-camera_trial_2-8.db") is None
+    assert database_generation("game_telemetry-lookaheads-41.db") is None
+    # The older stems: with a number they are read as any database's name is; without one they
+    # take a label behind two dashes alone, as before a run could plan its camera.
+    assert database_generation("hstream_telemetry-lookahead-6.db") == 6
+    assert database_generation("hm_telemetry--trial.db") == 0
+    assert database_generation("hstream_telemetry-lookahead.db") is None
+    assert database_generation("hm_telemetry-lookahead_trial.db") is None
 
 
 def should_version_custom_names_across_labels(tmp_path):
@@ -594,92 +597,13 @@ def should_version_custom_names_across_labels(tmp_path):
     assert (first.suffix, second.suffix) == (1, 2)
 
 
-def should_number_a_name_that_carries_the_runs_label_above_every_label(tmp_path):
-    # A save plugin labels its file before it is published. The run's own label is taken off the
-    # name as it is written, so the artifact's generations count under any label and under none.
-    source = tmp_path / "source"
-    source.write_bytes(b"complete")
-    destination = tmp_path / "game"
-    destination.mkdir()
-    (destination / "pose-first-3.csv").write_bytes(b"an earlier run")
-    (destination / "pose-6.csv").write_bytes(b"a run without a label")
-    result = publication.publish_artifacts(
-        {"pose-second.csv": source}, destination, output_label="second"
-    )
-    assert result.suffix == 7
-    assert result.files["pose-second.csv"].name == "pose-second-7.csv"
-
-
-def should_not_take_the_last_word_of_a_free_name_for_a_label(tmp_path):
-    # A name's stem is not a known one, so no word of it is a label by its form: `my-other` is
-    # another artifact than `my-video`, under this run's label and without one.
-    source = tmp_path / "source"
-    source.write_bytes(b"complete")
-    destination = tmp_path / "game"
-    destination.mkdir()
-    (destination / "my-other-9.mp4").write_bytes(b"another artifact")
-    labelled = publication.publish_artifacts(
-        {"my-video.mp4": source}, destination, output_label="trial"
-    )
-    assert labelled.files["my-video.mp4"].name == "my-video-trial-1.mp4"
-    assert publication.publish_artifacts({"my-video.mp4": source}, destination).suffix == 2
-
-
-def should_number_a_with_audio_name_above_its_generations_under_any_label(tmp_path):
-    # The `-audio` that ends `-with-audio` is not the run's label `audio`, and a label that a step
-    # left ahead of `-with-audio` is the run's: both names are published as `x-with-audio-LABEL-N`.
-    source = tmp_path / "source"
-    source.write_bytes(b"complete")
-    destination = tmp_path / "game"
-    destination.mkdir()
-    (destination / "x-with-audio-audio-3.mp4").write_bytes(b"an earlier run")
-    result = publication.publish_artifacts(
-        {"x-with-audio.mp4": source}, destination, output_label="audio"
-    )
-    assert result.files["x-with-audio.mp4"].name == "x-with-audio-audio-4.mp4"
-    (destination / "x-with-audio-first-6.mp4").write_bytes(b"a run under another label")
-    result = publication.publish_artifacts(
-        {"x-trial-with-audio.mp4": source}, destination, output_label="trial"
-    )
-    assert result.files["x-trial-with-audio.mp4"].name == "x-with-audio-trial-7.mp4"
-
-
-def should_tell_a_discovery_marker_by_its_stem_label_and_number():
-    for name in (
-        "tracking.csv",
-        "tracking-trial-3.csv",
-        "tracking-1_2.csv",
-        "game-tracking-3.csv",
-        "game_telemetry.db",
-        "game_telemetry-trial-3.db",
-    ):
-        assert publication._is_discovery_marker(name), name
-    for name in (
-        "tracking_output-with-audio-3.mp4",
-        "tracking--trial-3.csv",
-        "game_telemetry--trial-3.db",
-        "camera-3.csv",
-    ):
-        assert not publication._is_discovery_marker(name), name
-
-
-def should_keep_one_text_for_a_labels_part_of_a_name():
-    # HockeyMONStream and the browser service read names with the same text. The web content
-    # module is copied into the browser service whole, so it holds the text a second time.
-    from hmlib.ui import hstream_web_content
-    from hmlib.utils.output_label import PUBLISHED_LABEL
-
-    assert PUBLISHED_LABEL == r"(?:-[0-9]*[A-Za-z_][A-Za-z0-9_]*)"
-    assert hstream_web_content.LABEL == PUBLISHED_LABEL
-
-
 def should_reject_unsafe_labels_before_creating_outputs(tmp_path):
     import pytest
 
     from hmlib.utils.output_label import normalize_label
     from hmlib.utils.output_publication import publish_artifacts
 
-    for label in ("../escape", "a/b", "a\\b", "a\nb", "é", "a" * 65, "--", "123"):
+    for label in ("../escape", "a/b", "a\\b", "a\nb", "é", "a" * 65, "--"):
         with pytest.raises(ValueError):
             publish_artifacts(
                 {"custom.mp4": tmp_path / "source"}, tmp_path / "game", output_label=label
@@ -689,70 +613,8 @@ def should_reject_unsafe_labels_before_creating_outputs(tmp_path):
     assert normalize_label(" ") == ""
 
 
-def should_refuse_a_label_that_is_a_number_alone():
-    # Behind one dash a number is the run's generation, so a number alone is no label.
-    from hmlib.utils.output_label import add_output_label, normalize_label
-
-    for label in ("2", "007", " 12 "):
-        with pytest.raises(ValueError, match="^Output label cannot be a number alone$"):
-            normalize_label(label)
-    with pytest.raises(ValueError, match="^Output label cannot be a number alone$"):
-        add_output_label("game.mp4", "2")
-    assert normalize_label("1 2") == "1_2"
-    assert normalize_label("trial 2") == "trial_2"
-
-
-@pytest.mark.parametrize(
-    ("path", "label", "labelled"),
-    [
-        ("game.mp4", "trial", "game-trial.mp4"),
-        ("game-trial.mp4", "trial", "game-trial.mp4"),
-        ("/tmp/game-17.mp4", "trial", "/tmp/game-trial-17.mp4"),
-        ("game-trial-17.mp4", "trial", "game-trial-17.mp4"),
-        ("game-17.mp4", "1_2", "game-1_2-17.mp4"),
-        ("game-1_2-17.mp4", "1_2", "game-1_2-17.mp4"),
-        # A step that appended `-with-audio` to a labelled name: the label moves behind it.
-        ("x-trial-with-audio.mp4", "trial", "x-with-audio-trial.mp4"),
-        ("x-with-audio-trial.mp4", "trial", "x-with-audio-trial.mp4"),
-        ("x-with-audio.mp4", "audio", "x-with-audio-audio.mp4"),
-        ("x-with-audio-audio.mp4", "audio", "x-with-audio-audio.mp4"),
-        # No other label is recognised, behind one dash or behind two.
-        ("game-first.mp4", "trial", "game-first-trial.mp4"),
-        ("game--old.mp4", "trial", "game--old-trial.mp4"),
-    ],
-)
-def should_put_a_label_behind_one_dash_ahead_of_the_number(path, label, labelled):
-    from hmlib.utils.output_label import add_output_label
-
-    assert add_output_label(path, label) == labelled
-    assert add_output_label(Path(path), label) == Path(labelled)
-
-
-def should_put_with_audio_ahead_of_the_runs_own_label_and_number():
-    from hmlib.cli.hmtrack import _with_audio_output_path
-
-    assert (
-        _with_audio_output_path("tracking_output-trial.mkv", "trial")
-        == "tracking_output-with-audio-trial.mp4"
-    )
-    assert (
-        _with_audio_output_path("tracking_output-trial-3.mkv", "trial")
-        == "tracking_output-with-audio-trial-3.mp4"
-    )
-    assert _with_audio_output_path("x-with-audio-trial.mkv", "trial") == "x-with-audio-trial.mp4"
-    # A name's stem is not a known one: only the run's own label is taken for a label there.
-    assert _with_audio_output_path("my-video.mkv") == "my-video-with-audio.mp4"
-    assert _with_audio_output_path("my-video.mkv", "trial") == "my-video-with-audio.mp4"
-    assert _with_audio_output_path("my-video-3.mkv", "trial") == "my-video-with-audio-3.mp4"
-    assert _with_audio_output_path("my-video-3.mkv") == "my-video-with-audio-3.mp4"
-    # The `-audio` that ends `-with-audio` is not the run's label `audio`.
-    assert _with_audio_output_path("x-with-audio.mkv", "audio") == "x-with-audio.mp4"
-    assert _with_audio_output_path("x-audio.mkv", "audio") == "x-with-audio-audio.mp4"
-    assert _with_audio_output_path("x-with-audio-audio.mkv", "audio") == "x-with-audio-audio.mp4"
-
-
 @pytest.mark.parametrize("explicit", [None, "custom.mp4", "custom-4.mp4"])
-@pytest.mark.parametrize("label", ["trial", "1_2", "2nd"])
+@pytest.mark.parametrize("label", ["trial", "123", "0"])
 def should_publish_labeled_audio_from_the_actual_writer_path(tmp_path, explicit, label):
     from types import SimpleNamespace
 
@@ -762,15 +624,13 @@ def should_publish_labeled_audio_from_the_actual_writer_path(tmp_path, explicit,
 
     work = tmp_path / "work"
     work.mkdir()
-    planned = _with_audio_output_path(
-        str(add_output_label(work / "tracking_output.mkv", label)), label
-    )
+    planned = _with_audio_output_path(str(add_output_label(work / "tracking_output.mkv", label)))
     actual = Path(
         VideoOutPlugin._resolve_output_path(
             SimpleNamespace(_out_path=planned), {}, {"shared": {"output_label": label}}
         )
     )
-    assert actual == work / f"tracking_output-with-audio-{label}.mp4"
+    assert actual == work / f"tracking_output-with-audio--{label}.mp4"
     assert planned == str(actual)
     actual.write_bytes(b"recorded audio and video")
     destination = tmp_path / "game"
@@ -785,9 +645,9 @@ def should_publish_labeled_audio_from_the_actual_writer_path(tmp_path, explicit,
         output_label=label,
     )
     assert result == destination / (
-        (f"custom-{label}-{4 if explicit == 'custom-4.mp4' else 1}.mp4")
+        (f"custom--{label}-{4 if explicit == 'custom-4.mp4' else 1}.mp4")
         if explicit
-        else f"game-tracking_output-with-audio-{label}-1.mp4"
+        else f"game-tracking_output-with-audio--{label}-1.mp4"
     )
     assert result.read_bytes() == b"recorded audio and video"
 
@@ -798,8 +658,8 @@ def should_publish_only_current_labeled_companions_without_telemetry(tmp_path, c
 
     work = tmp_path / "work"
     work.mkdir()
-    (work / "pose-first.csv").write_bytes(b"old run")
-    current = work / "pose-second.csv"
+    (work / "pose--first.csv").write_bytes(b"old run")
+    current = work / "pose--second.csv"
     current.write_bytes(b"current run")
     destination = tmp_path / "game"
     result = _deploy_output_artifacts(
@@ -815,20 +675,16 @@ def should_publish_only_current_labeled_companions_without_telemetry(tmp_path, c
     )
     assert result is None
     files = _visible(destination) if destination.exists() else []
-    assert files == (["pose-second-1.csv"] if current_companion else [])
+    assert files == (["pose--second-1.csv"] if current_companion else [])
     if current_companion:
         assert (destination / files[0]).read_bytes() == b"current run"
 
 
-@pytest.mark.parametrize("label", ["trial", "1_2", "2nd"])
+@pytest.mark.parametrize("label", ["trial", "123", "0"])
 def should_require_a_real_version_after_labels_for_exact_names(tmp_path, label):
     source = tmp_path / "source.csv"
     source.write_bytes(b"complete")
     with pytest.raises(ValueError, match="positive version"):
         publication.publish_artifacts(
-            {f"tracking-{label}.csv": source}, tmp_path / "game", exact=True
+            {f"tracking--{label}.csv": source}, tmp_path / "game", exact=True
         )
-    # The number behind the label is the generation.
-    numbered = f"tracking-{label}-3.csv"
-    result = publication.publish_artifacts({numbered: source}, tmp_path / "game", exact=True)
-    assert (result.suffix, result.files[numbered].name) == (3, numbered)

@@ -9,22 +9,13 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
-from hmlib.utils.output_label import PUBLISHED_LABEL
-
 POLICY_SCHEMA = "hm-camera-policy-v1"
 
 
 def camera_policy_path(camera_csv: str | Path) -> Path:
     """Pair a camera CSV with its policy file, preserving output labels/suffixes."""
     path = Path(camera_csv)
-    # `_policy` stands after the camera CSV's role and ahead of its label and number. The role is
-    # read first, the earliest one in the name, so that a label spelled like a role stays a label.
-    # A name without a role takes `_policy` ahead of whatever reads as its label and number.
-    label = PUBLISHED_LABEL
-    stem = path.stem
-    match = re.fullmatch(
-        r"(.*?(?:camera_fast|camera))(" + label + r")?(-\d+)?", stem
-    ) or re.fullmatch(r"(.*?)(" + label + r")?(-\d+)?", stem)
+    match = re.fullmatch(r"(.*?)(--[A-Za-z0-9_]+)?(-\d+)?", path.stem)
     assert match is not None
     return path.with_name(f"{match[1]}_policy{match[2] or ''}{match[3] or ''}.csv")
 
