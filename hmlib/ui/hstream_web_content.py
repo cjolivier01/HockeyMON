@@ -40,9 +40,6 @@ MAX_ROWS = 20_000_000
 MAX_DIMENSION = 32768
 MAX_PIXELS = 256 * 1024 * 1024
 TIMEOUT = 120
-# An output label's part of a name: one dash and the label, between the artifact's role and its
-# extension. A label holds a character that is not a digit, so it is never a publication version.
-LABEL = r"(?:-[0-9]*[A-Za-z_][A-Za-z0-9_]*)"
 TELEMETRY_SCHEMA = """-- Hockey telemetry database v1. Keep identical to hmlib/telemetry/schema.sql.
 PRAGMA application_id = 1213027156;
 PRAGMA user_version = 1;
@@ -747,13 +744,11 @@ def telemetry(fd, request, context):
 
 
 def companion(fd, name, context):
-    # The label after the role is descriptive. The earliest role in a name is its schema, so that
-    # legacy prefix matching never passes over the artifact's role and reads label text as one.
-    # A name that holds two dashes is not read: it is of the form that put a label behind them.
-    if "--" in name:
-        raise ValueError("Unsupported Program metadata schema")
+    # The canonical suffix is descriptive; legacy prefix matching must never
+    # consume the artifact role and interpret label text as a schema name.
+    schema_name = re.sub(r"--[A-Za-z0-9_]+(?=\.[^.]+$)", "", name)
     data = read_fd(fd, MAX_METADATA)
-    if re.fullmatch(r"(?:.*[-_])?rink_mask_[0-9]+" + LABEL + r"?\.png", name):
+    if re.fullmatch(r"(?:.*[-_])?rink_mask_[0-9]+\.png", schema_name):
         result = png(data)
         if (
             context.get("geometries")
@@ -761,15 +756,13 @@ def companion(fd, name, context):
         ):
             raise ValueError("Program mask companion belongs to another canvas")
         return result
-    if re.search(r"recording_segments" + LABEL + r"?\.json$", name):
+    if schema_name.endswith("recording_segments.json"):
         # Browser controls cannot toggle recording. Segmented archives need a
         # separate admission contract (and repeated output roles) before adoption.
         raise ValueError("Segmented Program recordings are not admitted")
     match = re.fullmatch(
-        r"(?:.*?[-_])??(tracking|detections|camera|camera_fast|pose|poses|actions|camera_policy|camera_fast_policy)"
-        + LABEL
-        + r"?\.csv",
-        name,
+        r"(?:.*[-_])?(tracking|detections|camera|camera_fast|pose|poses|actions|camera_policy|camera_fast_policy)\.csv",
+        schema_name,
     )
     if not match:
         raise ValueError("Unsupported Program metadata schema")
@@ -925,7 +918,7 @@ def describe(spec):
         # Match read_camera_policy_boundaries against the paired camera CSV,
         # independently of membership in the telemetry recording's frame set.
         camera = camera_frames.get(
-            re.sub(r"_policy(?=" + LABEL + r"?\.csv$)", "", row["name"], count=1)
+            re.sub(r"_policy(?=(?:--[A-Za-z0-9_]+)?\.csv$)", "", row["name"], count=1)
         )
         policy = camera_frames[row["name"]]
         if camera is None:

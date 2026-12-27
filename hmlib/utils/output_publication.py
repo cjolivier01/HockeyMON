@@ -15,7 +15,7 @@ from pathlib import Path
 
 from hmlib.telemetry.database import database_generation
 from hmlib.utils.finalization import finalize_resources
-from hmlib.utils.output_label import PUBLISHED_LABEL, add_output_label, normalize_label
+from hmlib.utils.output_label import add_output_label, normalize_label
 
 
 @dataclass(frozen=True)
@@ -34,11 +34,13 @@ def artifact_name(name: str, suffix: int) -> str:
 
 
 def _is_discovery_marker(name: str) -> bool:
-    # A tracking CSV or a game's telemetry database, with or without a label and a number.
-    stem = Path(name).stem
-    tail = PUBLISHED_LABEL + r"?(?:-\d+)?"
-    return re.fullmatch(r"(?:.*-)?tracking" + tail, stem) is not None or (
-        Path(name).suffix == ".db" and re.fullmatch(r".*_telemetry" + tail, stem) is not None
+    # A numeric label such as --123 is not a generation suffix.
+    stem = re.sub(r"(?<!-)-\d+$", "", Path(name).stem)
+    stem = re.sub(r"--[A-Za-z0-9_]+$", "", stem)
+    return (
+        stem == "tracking"
+        or stem.endswith("-tracking")
+        or (Path(name).suffix == ".db" and stem.endswith("_telemetry"))
     )
 
 
@@ -134,8 +136,7 @@ def publish_artifacts(
     if literal_names:
         versions = set()
         for name in names:
-            # A label is never a number alone, so the number a stem ends in is its generation.
-            match = re.search(r"-(\d+)$", Path(name).stem)
+            match = re.search(r"(?<!-)-(\d+)$", Path(name).stem)
             if match is None or int(match[1]) < 1:
                 raise ValueError(f"Exact artifact name needs a positive version: {name!r}")
             versions.add(int(match[1]))
@@ -158,24 +159,9 @@ def publish_artifacts(
         fcntl.flock(lock_fd, fcntl.LOCK_EX)
         if not exact:
             suffix = max(1, suffix)
-            # Every generation of an artifact that is being published counts, under any label. A
-            # name's stem is not a known one and a save plugin may have labelled it already, so
-            # no label is guessed from its form: the stem looked for is the one this run
-            # publishes the name under, less its number and its own label as they are written.
-            own_label = "-" + output_label if output_label else ""
-
-            def unlabelled_stem(name: str) -> str:
-                published = Path(add_output_label(artifact_name(name, 1), output_label)).stem
-                return published.removesuffix("-1").removesuffix(own_label)
-
             patterns = [
                 re.compile(
-                    "^"
-                    + re.escape(unlabelled_stem(name))
-                    + PUBLISHED_LABEL
-                    + r"?(?:-(\d+))?"
-                    + re.escape(Path(name).suffix)
-                    + "$"
+                    rf"^{re.escape(re.sub(r'--[A-Za-z0-9_]+$', '', Path(name).stem))}(?:--[A-Za-z0-9_]+)?(?:-(\d+))?{re.escape(Path(name).suffix)}$"
                 )
                 for name in names
             ]
@@ -183,23 +169,22 @@ def publish_artifacts(
                 [
                     re.compile(
                         r"^(?:.*-)?(?:tracking|stitched|program_8k|program_4k|program_mobile)"
-                        r"_output(?:-with-audio)?" + PUBLISHED_LABEL + r"?"
+                        r"_output(?:-with-audio)?(?:--[A-Za-z0-9_]+)?"
                         r"(?:-(\d+))?\.(?:mp4|mkv|mov|m4v|avi)(?:\.hstream-pin)?$",
                         re.IGNORECASE,
                     ),
                     re.compile(
                         r"^(?:tracking|detections|camera|camera_fast|hstream_frame_index|"
-                        r"hstream_config_events)" + PUBLISHED_LABEL + r"?(?:-(\d+))?\.csv$"
+                        r"hstream_config_events)(?:--[A-Za-z0-9_]+)?(?:-(\d+))?\.csv$"
                     ),
                     re.compile(
                         r"^(?:rink_mask_\d+|hstream_telemetry|hstream_replay)"
-                        + PUBLISHED_LABEL
-                        + r"?(?:-(\d+))?\.(?:png|json|jsonl)$"
+                        r"(?:--[A-Za-z0-9_]+)?(?:-(\d+))?\.(?:png|json|jsonl)$"
                     ),
                 ]
             )
             patterns.append(
-                re.compile(r"^.+_telemetry" + PUBLISHED_LABEL + r"?(?:-(\d+))?\.(?:db|sqlite)$")
+                re.compile(r"^.+_telemetry(?:--[A-Za-z0-9_]+)?(?:-(\d+))?\.(?:db|sqlite)$")
             )
             for history in {directory, *(Path(path) for path in generation_directories)}:
                 if not history.exists():
