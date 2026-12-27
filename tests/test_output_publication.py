@@ -554,6 +554,38 @@ def should_share_generation_across_labels_and_unlabeled_exports(tmp_path):
     assert all(p.read_bytes() == b"complete" for p in first.files.values())
 
 
+def should_count_a_planned_runs_files_in_the_games_generations(tmp_path):
+    # HockeyMONStream publishes a run that planned its camera behind one dash: `-lookahead-N`, or
+    # `-lookahead_label-N` with a label of the run's own. Those files hold numbers of the game's
+    # one series.
+    from hmlib.telemetry.database import database_generation
+    from hmlib.utils.output_publication import publish_artifacts
+
+    source = tmp_path / "source"
+    source.write_bytes(b"complete")
+    destination = tmp_path / "game"
+    destination.mkdir()
+    names = {"game-tracking_output-with-audio.mp4": source, "game_telemetry.db": source}
+    (destination / "game-program_8k_output-with-audio-lookahead-4.mp4").write_bytes(b"planned")
+    assert publish_artifacts(names, destination).suffix == 5
+    (destination / "game_telemetry-lookahead_camera_trial_2-8.db").write_bytes(b"planned")
+    assert publish_artifacts(names, destination).suffix == 9
+    # One dash before any other word is no label, and such a file holds no number of the series.
+    (destination / "game-program_8k_output-with-audio-trial-40.mp4").write_bytes(b"other")
+    (destination / "game_telemetry-lookaheads-41.db").write_bytes(b"other")
+    assert publish_artifacts(names, destination).suffix == 10
+    assert database_generation("game_telemetry-lookahead-4.db") == 4
+    assert database_generation("game_telemetry-lookahead_camera_trial_2-8.db") == 8
+    assert database_generation("game_telemetry-camera_trial_2-8.db") is None
+    assert database_generation("game_telemetry-lookaheads-41.db") is None
+    # The older stems: with a number they are read as any database's name is; without one they
+    # take a label behind two dashes alone, as before a run could plan its camera.
+    assert database_generation("hstream_telemetry-lookahead-6.db") == 6
+    assert database_generation("hm_telemetry--trial.db") == 0
+    assert database_generation("hstream_telemetry-lookahead.db") is None
+    assert database_generation("hm_telemetry-lookahead_trial.db") is None
+
+
 def should_version_custom_names_across_labels(tmp_path):
     from hmlib.utils.output_publication import publish_artifacts
 

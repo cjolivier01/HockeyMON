@@ -32,6 +32,15 @@ telemetry and companions. Explicit numbered output filenames retain their index.
 Unlabeled existing exports remain readable by Highlights, Camera Experiments and
 other archive consumers.
 
+HockeyMONStream publishes a run that planned its camera under `lookahead`, ahead
+of the run's own label where it has one, behind one dash:
+`game-program_8k_output-with-audio-lookahead-18.mp4`,
+`game_telemetry-lookahead_camera_trial_2-19.db`. HockeyMON plans no camera and
+writes no such name. Its telemetry reader and its publisher's numbering read
+them: the number of such a file counts in the game's one series
+(`output_label.PUBLISHED_LABEL`). The workspace catalog lists no labelled
+archive, behind one dash or two.
+
 HStream’s `scripts/find_obsolete_mp4s.py` compares generations across labels. Its dry run,
 confirmed cleanup, origin-sidecar pairing and Plex selection use the numeric
 index. A label does not protect an older output from cleanup. Original camera
