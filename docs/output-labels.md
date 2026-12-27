@@ -20,7 +20,7 @@ hyphens and repeated underscores become one underscore; leading and trailing
 separators disappear. The resulting label must fit 64 characters. Empty text
 means no label. Other characters are rejected, including path separators.
 
-The label is descriptive, not a separate version series or a retention flag.
+The label is descriptive, not a separate version series.
 Changing or clearing it continues above the highest existing numeric generation.
 Native managed publication freezes it in the run manifest, so finalizer retries
 keep the original destinations. Archive origin sidecars follow their video names.
@@ -32,8 +32,15 @@ telemetry and companions. Explicit numbered output filenames retain their index.
 Unlabeled existing exports remain readable by Highlights, Camera Experiments and
 other archive consumers.
 
-HStream’s `scripts/find_obsolete_mp4s.py` compares generations across labels. Its dry run,
-confirmed cleanup, origin-sidecar pairing and Plex selection use the numeric
-index. A label does not protect an older output from cleanup. Original camera
-files are outside its export-name patterns. `~/Videos/find_obsolete_mp4s.py` may
-point to this tracked script; no separate copy needs maintenance.
+HockeyMONStream gives a run that planned its camera the label `lookahead`, or
+`lookahead_<label>` where the run has a label of its own:
+`game-program_8k_output-with-audio--lookahead-18.mp4`. It is a label like any
+other to every reader here.
+
+HStream’s `scripts/find_obsolete_mp4s.py` keeps the newest generation of every
+label: a file is superseded only by a newer one that carries the same label, or
+by a newer one without a label where it has none. Its dry run, confirmed
+cleanup, origin-sidecar pairing and Plex selection go by the numeric index
+within a label. Original camera files are outside its export-name patterns.
+`~/Videos/find_obsolete_mp4s.py` may point to that tracked script; no separate
+copy needs maintenance.
