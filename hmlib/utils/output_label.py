@@ -4,13 +4,6 @@ import re
 from pathlib import Path
 
 
-# A label's part of a published name, between the name's stem and its number, as a pattern.
-# HockeyMONStream writes `--label` for a run's own label and one dash, `-lookahead` or
-# `-lookahead_label`, for a run that planned its camera (its `output_label::kPublishedPattern`).
-# What reads a game's published names here takes both.
-PUBLISHED_LABEL = r"(?:--[A-Za-z0-9_]+|-lookahead(?:_[A-Za-z0-9_]+)?)"
-
-
 def normalize_label(value: str) -> str:
     if not isinstance(value, str):
         raise TypeError("Output label must be text")

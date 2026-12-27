@@ -15,8 +15,6 @@ from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-from hmlib.utils.output_label import PUBLISHED_LABEL
-
 APPLICATION_ID = 1213027156
 SCHEMA_VERSION = 1
 TABLES = (
@@ -48,10 +46,7 @@ def database_filename(game_id: str, generation: int) -> str:
 
 
 def database_generation(filename: str) -> int | None:
-    # A run's label stands between the stem and the number, in either of its published forms.
-    # The older stems without a number are from before a run could plan its camera: they take
-    # a label behind two dashes, as they did.
-    match = re.fullmatch(r".+_telemetry" + PUBLISHED_LABEL + r"?-(\d+)\.(?:db|sqlite)", filename)
+    match = re.fullmatch(r".+_telemetry(?:--[A-Za-z0-9_]+)?-(\d+)\.(?:db|sqlite)", filename)
     if match is None:
         match = re.fullmatch(
             r"(?:hm|hstream)_telemetry(?:--[A-Za-z0-9_]+)?(?:-(\d+))?\.(?:db|sqlite)", filename
