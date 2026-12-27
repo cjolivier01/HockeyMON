@@ -15,7 +15,7 @@ from pathlib import Path
 
 from hmlib.telemetry.database import database_generation
 from hmlib.utils.finalization import finalize_resources
-from hmlib.utils.output_label import add_output_label, normalize_label
+from hmlib.utils.output_label import PUBLISHED_LABEL, add_output_label, normalize_label
 
 
 @dataclass(frozen=True)
@@ -169,7 +169,7 @@ def publish_artifacts(
                 [
                     re.compile(
                         r"^(?:.*-)?(?:tracking|stitched|program_8k|program_4k|program_mobile)"
-                        r"_output(?:-with-audio)?(?:--[A-Za-z0-9_]+)?"
+                        r"_output(?:-with-audio)?" + PUBLISHED_LABEL + r"?"
                         r"(?:-(\d+))?\.(?:mp4|mkv|mov|m4v|avi)(?:\.hstream-pin)?$",
                         re.IGNORECASE,
                     ),
@@ -184,7 +184,7 @@ def publish_artifacts(
                 ]
             )
             patterns.append(
-                re.compile(r"^.+_telemetry(?:--[A-Za-z0-9_]+)?(?:-(\d+))?\.(?:db|sqlite)$")
+                re.compile(r"^.+_telemetry" + PUBLISHED_LABEL + r"?(?:-(\d+))?\.(?:db|sqlite)$")
             )
             for history in {directory, *(Path(path) for path in generation_directories)}:
                 if not history.exists():
