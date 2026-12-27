@@ -355,3 +355,18 @@ def should_reject_new_database_version_zero(tmp_path, version):
         database_filename("game-a", version)
     assert database_generation("game-a_telemetry-0.db") == 0
     assert database_generation("hm_telemetry.db") == 0
+
+
+def should_read_a_generation_behind_a_label_of_one_dash():
+    assert database_generation("game_telemetry-trial-9.db") == 9
+    assert database_generation("game_telemetry-lookahead_trial-9.db") == 9
+    assert database_generation("game_telemetry-2nd_try-9.sqlite") == 9
+    # The older stems are read without a number as well, as generation zero.
+    assert database_generation("hstream_telemetry-trial.db") == 0
+    assert database_generation("hm_telemetry-trial-6.db") == 6
+    # A game's database has a number, with a label or without one.
+    assert database_generation("game_telemetry-trial.db") is None
+    # Two dashes are no label, and neither is a number.
+    assert database_generation("game_telemetry--trial-9.db") is None
+    assert database_generation("hm_telemetry--trial.db") is None
+    assert database_generation("game_telemetry-12-9.db") is None

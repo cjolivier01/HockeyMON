@@ -35,7 +35,7 @@ from hmlib.config import (
 from hmlib.hm_opts import _get_baseline_runtime_config, copy_opts, hm_opts, preferred_arg
 from hmlib.log import get_root_logger, logger
 from hmlib.utils.finalization import finalize_resources
-from hmlib.utils.output_label import add_output_label, resolve_label
+from hmlib.utils.output_label import add_output_label, normalize_label, resolve_label
 from hmlib.utils.output_publication import artifact_name, publish_artifacts
 from hmlib.utils.path import (
     add_game_id_prefix_to_filename,
@@ -942,20 +942,29 @@ def _resolve_base_output_path(game_config: dict[str, Any], work_dir: str) -> str
     return str(out_path)
 
 
-def _with_audio_output_path(path: str) -> str:
+def _with_audio_output_path(path: str, label: str = "") -> str:
     """Return a sibling output path that makes it obvious audio is present.
 
     Historically hmtrack produced a video-only MKV under output_workdirs and then
     wrote an MP4-with-audio artifact. When muxing audio directly, prefer an MP4
     output for compatibility and faststart behavior.
+
+    ``-with-audio`` goes ahead of the name's label and number. The name's stem is
+    not a known one, so a label cannot be told there by its form: ``label`` is the
+    run's own label, and only that text is taken for one.
     """
     if not path:
         return path
     p = Path(str(path))
-    tail = re.search(r"(?:--[A-Za-z0-9_]+)?(?:-[0-9]+)?$", p.stem)
-    base = p.stem[: tail.start()]
+    label = normalize_label(label)
+    number = re.search(r"(?:-[0-9]+)?$", p.stem)
+    head = p.stem[: number.start()]
+    # The `-audio` that ends `-with-audio` is not a run's label `audio`.
+    labelled = bool(label) and head.endswith("-" + label) and not head.endswith("-with-audio")
+    own_label = "-" + label if labelled else ""
+    base = head.removesuffix(own_label)
     if not base.endswith("-with-audio"):
-        p = p.with_name(base + "-with-audio" + tail[0] + p.suffix)
+        p = p.with_name(base + "-with-audio" + own_label + number[0] + p.suffix)
     if p.suffix.lower() == ".mkv":
         p = p.with_suffix(".mp4")
     return str(p)
@@ -2502,7 +2511,9 @@ def _main(args, num_gpu):
                     if mux_audio_temp_file is not None:
                         args.mux_audio_stream = 0
             if mux_audio_file and output_video_path:
-                output_video_path = _with_audio_output_path(output_video_path)
+                output_video_path = _with_audio_output_path(
+                    output_video_path, str(output_label or "")
+                )
 
         args.mux_audio_file = mux_audio_file
         args.output_video_path = output_video_path
@@ -2690,7 +2701,7 @@ def _deploy_output_artifacts(
         source_video = None
     if source_video is not None and output_video:
         destination = Path(add_output_label(output_video, output_label))
-        match = re.search(r"(?<!-)-(\d+)$", destination.stem)
+        match = re.search(r"-(\d+)$", destination.stem)
         if match is None:
             # An unnumbered requested basename still needs an immutable run
             # suffix: bare rink_mask_0.png is the mutable calibration cache.
