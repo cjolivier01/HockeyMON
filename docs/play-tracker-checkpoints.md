@@ -56,8 +56,9 @@ boxes and the dynamic projection's positive horizontal span. Initial camera
 boxes may still extend outside their arena, as native initialization permits.
 
 A camera box may have no width or no height. A resize step that would take one
-edge past the other leaves it on that edge (`LivingBox::next_position`), and the
-box is empty until later steps grow it again. A fast box that is not
+edge past the other leaves it on that edge (`LivingBox::next_position`) and then
+raises the box to its minimum size, so on an axis whose minimum is zero the box
+is empty until later steps grow it again. A fast box that is not
 sticky-sized gets there by itself: the limit on a resize's speed near its
 destination holds such a box back only while it speeds up, so at its fastest it
 passes a destination much narrower than itself, and the stop that follows its

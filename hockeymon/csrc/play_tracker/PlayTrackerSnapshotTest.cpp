@@ -467,8 +467,9 @@ void continues_through_an_empty_camera_box() {
 
 void empty_camera_boxes_are_states() {
   // No width, no height and neither: what a resize step leaves of a box whose
-  // edges would have passed each other. Each is a state that restores, and the
-  // tracker goes on from it as the one it was saved from does.
+  // edges would have passed each other, where its minimum size is zero. Each is
+  // a state that restores unchanged, and a tracker restored from the state
+  // steps as one restored from its text does.
   for (const int kind : {0, 1, 2}) {
     auto state = moving_snapshot();
     auto& box = state.living_boxes[0].bbox;

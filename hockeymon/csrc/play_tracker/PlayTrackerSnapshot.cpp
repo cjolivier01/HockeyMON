@@ -580,9 +580,10 @@ bool positive_box(const BBox& box) {
 }
 
 // A living box may be empty. A resize step that would take one edge past the
-// other leaves it on that edge (LivingBox::next_position), so the box has no
-// width, or no height, until later steps grow it again. That is a state the
-// tracker steps from, and so one a checkpoint has to hold.
+// other leaves it on that edge (LivingBox::next_position), and the box is then
+// raised to its minimum size: where that is zero the box has no width, or no
+// height, until later steps grow it again. That is a state the tracker steps
+// from, and so one a checkpoint has to hold.
 bool ordered_box(const BBox& box) {
   return box.right >= box.left && box.bottom >= box.top &&
       std::isfinite(box.width()) && std::isfinite(box.height()) &&
