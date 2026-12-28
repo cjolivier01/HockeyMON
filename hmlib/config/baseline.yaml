@@ -795,6 +795,11 @@ stitching:
     horizontal_fov: 195
     auto_canvas: true
     auto_crop: false
+  # Native Auto Crop adds this fraction of the uncropped panorama width on
+  # each side and of its height above the scoreboard (or ice if no scoreboard).
+  # Both values are in [0, 1]. The bottom has no padding.
+  auto_crop_horizontal_margin_fraction: 0.10
+  auto_crop_vertical_margin_fraction: 0.10
   # NONA requires Hugin's automatic alignment pass during stitching calibration.
   run_autooptimizer: true
   # Who makes a NONA calibration's maps, seam and panorama: native renders them in the
