@@ -55,6 +55,16 @@ geometry limits exclude unusable float arithmetic. Validation checks representab
 boxes and the dynamic projection's positive horizontal span. Initial camera
 boxes may still extend outside their arena, as native initialization permits.
 
+A camera box may have no width or no height. A resize step that would take one
+edge past the other leaves it on that edge (`LivingBox::next_position`), and the
+box is empty until later steps grow it again. A fast box that is not
+sticky-sized gets there by itself: the limit on a resize's speed near its
+destination holds such a box back only while it speeds up, so at its fastest it
+passes a destination much narrower than itself, and the stop that follows its
+change of direction takes several frames. The tracker steps from that state, so
+a checkpoint holds it and restores it like any other. A box whose edges are in
+the wrong order is refused.
+
 Maintain `kPlayTrackerSnapshotSchema` when the state format changes and
 `kPlayTrackerSnapshotImplementation` when camera-policy interpretation changes.
 Record the application/native revision and execution configuration in capture

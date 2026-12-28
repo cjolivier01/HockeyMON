@@ -215,6 +215,9 @@ void rejects_malformed_state() {
   check([](auto& s) { s.living_boxes.pop_back(); });
   check([](auto& s) { s.living_boxes[0].bbox.right = -1; });
   check([](auto& s) {
+    s.living_boxes[0].bbox.bottom = s.living_boxes[0].bbox.top - 1;
+  });
+  check([](auto& s) {
     s.living_boxes[0].translation.current_speed_x =
         std::numeric_limits<float>::quiet_NaN();
   });
@@ -390,6 +393,101 @@ void arena_geometry_restores(bool offset = false, bool zero_angle = false) {
   compare_results(restored->forward(ids, boxes), source.forward(ids, boxes));
 }
 
+// The fast box of a Program run is not sticky-sized, and the limit on a
+// resize's speed near its destination holds such a box back only while it
+// speeds up. At its fastest it passes a destination much narrower than itself;
+// the stop that follows its change of direction takes several frames, and
+// next_position() leaves an edge that would pass the other one on it. The box
+// then has no width until it grows again. A game's recording had two such
+// frames, one after the other, and a telemetry recording takes a checkpoint
+// every so many frames, wherever they fall.
+PlayTrackerConfig overshooting_config() {
+  auto settings = config();
+  auto& fast = settings.living_boxes[0];
+  fast.min_width = 0;
+  fast.min_height = 0;
+  fast.max_speed_w = 30;
+  fast.max_accel_w = 2;
+  fast.sticky_sizing = false;
+  fast.stop_resizing_on_dir_change = false;
+  fast.resizing_stop_on_dir_change_delay = 8;
+  fast.resizing_time_to_dest_speed_limit_frames = 20;
+  return settings;
+}
+
+// Twelve players across 1235 px, who draw together into 80 px at frame 200.
+PlayTrackerResults gather(PlayTracker& tracker, size_t frame) {
+  std::vector<size_t> ids;
+  std::vector<BBox> boxes;
+  for (size_t i = 0; i < 12; ++i) {
+    const float left = frame < 200 ? 300.0f + 110.0f * i : 960.0f + 5.0f * i;
+    const float top = 400.0f + 12.0f * (i % 4);
+    ids.push_back(i + 10);
+    boxes.emplace_back(left, top, left + 25, top + 95);
+  }
+  return tracker.forward(ids, boxes);
+}
+
+void continues_through_an_empty_camera_box() {
+  PlayTracker original(BBox(0, 0, 2000, 1000), overshooting_config());
+  std::unique_ptr<PlayTracker> replay;
+  size_t empty_frames = 0, restored_empty = 0;
+  float width = 0;
+  for (size_t frame = 0; frame < 330; ++frame) {
+    // The state before this frame. While the fast box is empty every frame's
+    // state is saved and restored, as a checkpoint that falls on it would be.
+    const auto before = original.snapshot();
+    const auto& fast = before.living_boxes[0].bbox;
+    const bool empty = fast.right == fast.left;
+    if (!replay || empty) {
+      const std::string saved = serialize_snapshot(before);
+      replay = PlayTracker::from_snapshot(deserialize_snapshot(saved));
+      expect(
+          serialize_snapshot(replay->snapshot()) == saved,
+          "an empty camera box did not restore every field");
+      restored_empty += empty;
+    }
+    const auto results = gather(original, frame);
+    compare_results(results, gather(*replay, frame));
+    expect(
+        serialize_snapshot(original.snapshot()) ==
+            serialize_snapshot(replay->snapshot()),
+        "hidden state drift after an empty camera box at frame " +
+            std::to_string(frame));
+    width = results.tracking_boxes.front().width();
+    empty_frames += width == 0;
+  }
+  expect(
+      empty_frames > 1 && restored_empty == empty_frames,
+      "the fast box was not left empty for the frames this fixture is for: " +
+          std::to_string(empty_frames) + " empty, " +
+          std::to_string(restored_empty) + " restored");
+  expect(width > 60, "the fast box did not grow again after it was empty");
+}
+
+void empty_camera_boxes_are_states() {
+  // No width, no height and neither: what a resize step leaves of a box whose
+  // edges would have passed each other. Each is a state that restores, and the
+  // tracker goes on from it as the one it was saved from does.
+  for (const int kind : {0, 1, 2}) {
+    auto state = moving_snapshot();
+    auto& box = state.living_boxes[0].bbox;
+    if (kind != 1)
+      box.right = box.left;
+    if (kind != 0)
+      box.bottom = box.top;
+    const auto saved = serialize_snapshot(state);
+    auto first = PlayTracker::from_snapshot(state);
+    auto second = PlayTracker::from_snapshot(deserialize_snapshot(saved));
+    expect(
+        serialize_snapshot(first->snapshot()) == saved &&
+            serialize_snapshot(second->snapshot()) == saved,
+        "an empty camera box changed when it was restored");
+    for (size_t frame = 65; frame < 100; ++frame)
+      compare_results(advance(*first, frame), advance(*second, frame));
+  }
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -407,6 +505,8 @@ int main(int argc, char** argv) {
     serialization_is_lossless_and_locale_independent();
     full_history_capacity_restores();
     initial_scaled_arena_restores_before_first_observation();
+    continues_through_an_empty_camera_box();
+    empty_camera_boxes_are_states();
   } catch (const std::exception& error) {
     std::cerr << "FAIL: " << error.what() << '\n';
     return 1;
