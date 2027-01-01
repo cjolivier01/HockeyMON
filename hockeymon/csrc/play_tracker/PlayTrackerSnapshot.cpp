@@ -579,6 +579,18 @@ bool positive_box(const BBox& box) {
       std::isfinite(box.top + box.bottom);
 }
 
+// A living box may be empty. A resize step that would take one edge past the
+// other leaves it on that edge (LivingBox::next_position), and the box is then
+// raised to its minimum size: where that is zero the box has no width, or no
+// height, until later steps grow it again. That is a state the tracker steps
+// from, and so one a checkpoint has to hold.
+bool ordered_box(const BBox& box) {
+  return box.right >= box.left && box.bottom >= box.top &&
+      std::isfinite(box.width()) && std::isfinite(box.height()) &&
+      std::isfinite(box.left + box.right) &&
+      std::isfinite(box.top + box.bottom);
+}
+
 bool safe_counter(IntValue value) {
   return value >= 0 && value < std::numeric_limits<IntValue>::max();
 }
@@ -872,7 +884,7 @@ void validate_snapshot(const PlayTrackerSnapshot& snapshot) {
     validate_box_config(c.living_boxes[i]);
     const auto& box = snapshot.living_boxes[i];
     validate_box_config(box.config);
-    require(positive_box(box.bbox), "empty/reversed camera box");
+    require(ordered_box(box.bbox), "reversed camera box");
     validate_dynamic_projection(box.config, box.bbox.center().y);
     // Native construction scales the initial arena before the first forward
     // step clamps it. A scale above one legitimately starts beyond the canvas.
