@@ -12,10 +12,15 @@ anything of `hmlib` sets it itself, with nothing but standard-library imports be
 import of its own, direct or through another package, comes first. The web producer empties
 `os.environ` for a closed environment, and that environment names the variable.
 
-This reads the sources and imports none of them. `tools/` is not read: its files wrap linters and
-packaging tools or use the standard library alone. Nor are `hm-ui/hm-ui` and `hm-ui/hm-cli`, two
-launchers without the suffix: Bazel has rules of their names, so it cannot stage them. Each imports
-`hmlib` before anything else from outside the standard library.
+This reads sources and imports none of them: the `.py` files at the root and under `ROOTS`. That is
+not every place Python is kept here. `tools/` is not read: none of the 18 files it held when this
+was written imports one of the packages, and a file added there that does is not seen. Nor is a
+directory added beside `ROOTS`, nor Python without the suffix: `hm-ui/hm-ui` and `hm-ui/hm-cli` are
+two launchers without it (Bazel has rules of their names, so it cannot stage them), and each imports
+`hmlib` before anything else from outside the standard library. Of the ways to take the switch out
+of an environment it sees one, a call of `os.environ.clear()`. It does not see the names removed
+one by one, another mapping put in the place of `os.environ`, or a child that is given an
+environment of its own.
 """
 
 from __future__ import annotations
@@ -71,7 +76,9 @@ SWITCHED = (
 CLEARS = ("hmlib/cli/hstream_backend.py",)
 REPLACEMENT = ("hmlib/ui/hstream_web.py", "environment")
 
-# Where this repository keeps Python of its own, beside the files at its root.
+# The directories this reads, beside the `.py` files at the root. They are not every place the
+# repository keeps Python: `tools/` is left out (the docstring says why), and a directory added
+# beside these is not read until it is named here and, for Bazel, in the target's data.
 ROOTS = ("hm-ui", "hmlib", "hockeymon", "python", "scripts", "tests", "xmodels/str")
 PACKAGE = "hmlib/"
 TESTS = "tests/"
@@ -94,7 +101,7 @@ def _repo_root() -> Path:
 
 @functools.cache
 def _sources() -> dict[str, str]:
-    """Every Python file under `ROOTS` and at the root, by its path from the root."""
+    """Every `.py` file under `ROOTS` and at the root, by its path from the root."""
     root = _repo_root()
     paths = list(root.glob("*.py"))
     for name in ROOTS:
@@ -289,6 +296,8 @@ def exported_first(script: str) -> str | None:
     return "no command"
 
 
+# "Every place" is every directory of ROOTS: each still yields a file, and the listed files are
+# among what is read. A place that is not in ROOTS is not seen: this cannot tell that one was added.
 def should_read_every_place_the_repository_keeps_python():
     sources = _sources()
     for root in ROOTS:

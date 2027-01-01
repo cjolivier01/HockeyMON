@@ -96,7 +96,9 @@ sh_test(
     ],
 )
 
-# Reads the Python sources of the repository: the data is what it reads, and it imports none of it.
+# Reads Python sources of the repository and imports none of them. What it reads is in its data: the
+# .py files of the four filegroups and of this package, and python_runtime.sh. tools/ and Python
+# without the .py suffix are not among them.
 sh_test(
     name = "test_onnxruntime_telemetry",
     srcs = ["runtime_pytest.sh"],
