@@ -1546,3 +1546,446 @@ camera_experiments:
   # rink.camera / rink.tracking key it maps to, scaled into the units its
   # slider shows. The control list itself comes from CameraControlSpecs.h,
   # so there is nothing to restate here.
+
+# Per-player shift videos: what hstream-shifts reads. A shift is one player's
+# stay on the ice. A shift list says who was on from when to when, and a
+# player's video is the clips of his shifts, copied out of one archive without
+# decoding. The tool reads this section from the baseline alone: no user
+# overlay and no game setting changes it. docs/shift-videos.md has what each
+# value was measured against.
+shifts:
+  # What a player's video shows of a shift, and which shifts it holds.
+  video:
+    # An edge of a stay that lies in a stoppage moves to the play: the start to
+    # the first puck drop inside the stay, the end to the last whistle inside
+    # it. Hand-kept sheets put a stoppage change at the faceoff, and nothing
+    # scores a boundary inside a stoppage. On three games the trim lost 0.55%
+    # of the play the players were on for by hand-kept stays, 2.4% for the
+    # worst of 85 players; by a detector's stays 0.67%, and 5.1% for the worst.
+    trim_to_play: true
+    # The video runs from this long before a clip's start: a detected puck
+    # drop is within 1.3 to 1.6 s nine times in ten, and a change on the fly
+    # is known to about three seconds. The cut itself then begins on the IDR
+    # picture before that, up to 256 frames earlier in an NVIDIA run's archive.
+    lead_in_seconds: 3
+    # And to this long after its end: a detected whistle is within 3.7 to
+    # 5.2 s nine times in ten, and late after goals.
+    tail_seconds: 5
+    # A stoppage inside a clip that is longer than this, an injury or a
+    # time-out with the player on the ice, is cut down to the tail after its
+    # whistle and the lead-in before the next puck drop. The median stoppage
+    # is 26 s.
+    maximum_stoppage_seconds: 60
+    # Two stays of one player that lie closer than this are cut as one range,
+    # unless a whole stretch of play lies between them. A player is back on
+    # the ice within 30 s in 0.1% of 6,331 hand-recorded rests, so two stays
+    # that close are one stay that was found in two parts.
+    merge_gap_seconds: 30
+    # Whether a shift that no read of the player's number supports is in his
+    # video without a person's word. In eight games such shifts were right 72
+    # to 80% of the time, where all shifts were right 90.5 to 94.5%.
+    include_inferred: false
+    # The archive a video is cut from: the first of these kinds that the
+    # list's run has in the game directory. The 4K copy is what detection
+    # reads and a quarter of the master's bytes; the stitched archive shows
+    # the whole rink small.
+    routes: [program_4k, program, program_mobile, stitched]
+    # The least confidence of a shift a video takes without a person's word.
+    # Below it a detected shift is right about half the time, 20 of 36 in
+    # eight games. A higher bar buys little: the wrong time sits inside
+    # confident shifts, at changes on the fly, not in whole wrong shifts.
+    minimum_confidence: 0.5
+  # How a person's statements are applied to a shift list.
+  correct:
+    # A statement that a shift is not this player's drops every shift of his
+    # that it covers at least this share of, also where a later detection
+    # finds that shift a few seconds longer or shorter.
+    drop_share: 0.5
+    # A piece a cut leaves that is shorter than this goes with what was cut:
+    # twice the three seconds a boundary is known to, so a shorter piece is
+    # two detections that disagree about one boundary, not a shift.
+    minimum_piece_seconds: 6
+  # Which shifts a person is shown to look at, and what a list is checked for.
+  review:
+    # A shift that is less sure than this is shown for review, with every
+    # shift no read of the player's number supports and every shift a video
+    # leaves out. In eight games that was about one detected shift in eight,
+    # and 55 to 62% of the wrong shifts were among them.
+    below: 0.8
+    # A stay this long or longer is listed as a check: it is several shifts
+    # found as one more often than one. Of 3,383 hand-recorded stays of
+    # skaters in eight games, 12 lasted five minutes or more.
+    long_shift_seconds: 300
+  # The scan: one pass over a finished run's Program archive and its telemetry
+  # database that reads the sweater numbers into the run's evidence file.
+  # docs/shift-detection.md has what each value was measured against.
+  scan:
+    # The kinds of archive a scan reads: the first that the run published and
+    # that a scan takes. The 4K copy holds 94% of the reads the run's stitched
+    # archive gives and is the kind whose whole-game scans were measured; the
+    # master is the same picture at four times the decoding.
+    routes: [program_4k, program]
+    # A key picture is looked at where it lies at least this long after the
+    # last one that was. An NVIDIA run's archive has a key picture every half
+    # second and, every 256 frames, one that comes 267 ms after the last: all
+    # of them are taken.
+    minimum_look_interval_ms: 250
+    # An archive that gives fewer looks a second than this is scanned with a
+    # warning. With every second key picture of an NVIDIA run's archive, 1.05
+    # looks a second, a solver's score was 3 to 4 points lower; an AMD run's
+    # archive has a key picture once a second.
+    warn_below_looks_per_second: 1.9
+    # And one that gives fewer than this is not scanned. With every fourth key
+    # picture, 0.53 looks a second, the score was 9 to 11 points lower.
+    refuse_below_looks_per_second: 0.75
+    # The parts of a tracked box that are read, as fractions of the box: from
+    # x0 to x1 of its width and from y0 to y1 of its height. Both are read
+    # and a solver takes the surer answer: with the torso alone its score was
+    # 4 to 7 points lower, with the band alone about one.
+    bands:
+      torso: [0.15, 0.85, 0.15, 0.50]
+      band: [0.20, 0.80, 0.17, 0.42]
+    # Which looks are read. The gate scores every look from ten numbers that
+    # telemetry knows before a picture is decoded, and the share of the looks
+    # with the best scores is read. The better half holds about nine in ten of
+    # the reads that count (90.7 to 94% in six games) and cost a solver
+    # nothing, at half the reader's work.
+    gate:
+      model: gate-v1
+      share: 0.5
+    # The bands of one run of the recogniser. 8 was the fastest of 1, 8 and
+    # 64, and what is read does not depend on it.
+    batch: 8
+    # A scan computes on this share of the CPUs the process may use, with at
+    # most this many threads: past eight the reader gains a third for twice
+    # the cores, and a host that scans may be playing a game as well.
+    cpu_fraction: 0.5
+    maximum_threads: 8
+    # A read counts in the summary of numbers a scan prints where its
+    # confidence is at least this: the confidence from which a solver was
+    # measured to take a read.
+    summary_confidence: 0.65
+  # Play and periods, found from the run's tracked boxes ten times a second.
+  play:
+    # The fitted model, one file built into the tool: its weights, how its
+    # answer is decoded, and how the periods are picked.
+    model: play-v1
+  # The shift solver: each player's shifts from a run's evidence and a roster,
+  # by three decoders over one front end. Every value here was set by hand or
+  # by a sweep on recorded games and is named as the measured program named
+  # it; the numbers that were fitted on labelled games are the model file.
+  # docs/shift-detection.md says what each value does.
+  solver:
+    # The file of fitted numbers: src/libs/shifts/models/<this id>.json.
+    model: solver-v1
+    # The front end: what a read is, and which team a look's sweater is.
+    front:
+      # The readers whose reads are used, in order: stock, pinned, or both.
+      readers: [stock]
+      # The bands a reader's text may come from; the surer text wins, the
+      # first band a tie.
+      rules: [torso, band]
+      # The confidence a text must reach to be a read, by reader.
+      min_confidence:
+        pinned: 0.8
+        stock: 0.65
+      # The ridge added to the covariance in the two teams' colour
+      # discriminant.
+      colour_ridge: 0.1
+      # The labelled looks a team needs before a discriminant is fitted.
+      colour_min_labels: 20
+      # A look's colour log-odds are multiplied by this ...
+      colour_temper: 0.5
+      # ... and kept inside this, either way.
+      colour_look_cap: 3
+    # Decoder T: who each tracked body is, and each player's stays.
+    paths:
+      # Two boxes of one ten-a-second sample that overlap by this much of
+      # their union are in contact: both tracker ids are cut there.
+      iou_cut: 0.3
+      # Contact samples of one id this many seconds apart or less are one
+      # contact.
+      contact_merge_s: 0.5
+      # How probably an id is the same body from a free piece into a contact.
+      p_stay_into: 0.95
+      # The same out of a contact.
+      p_stay_out: 0.9
+      # The prior share of bodies that are nobody of the roster.
+      p_other: 0.3
+      # A body stands still when, for this many seconds ...
+      park_window_s: 10
+      # ... its centre and its feet stay inside this many body heights ...
+      park_range_bh: 0.6
+      # ... with this share of the window in detected play.
+      park_play_share: 0.8
+      # The log-odds against a skater for a body that stands still throughout
+      # its play.
+      park_penalty: 30
+      # The confidence from which a read is a sure read.
+      conf_hi: 0.95
+      # The reads of one number on one body never weigh more than this.
+      w_segment_cap: 8
+      # The stock reader's two-digit texts count from this confidence on ...
+      conf_min_stock: 0.5
+      # ... with this weight below the reader's floor; 0 leaves them out.
+      w2_stock_min: 1.5
+      # The share of a player's looks taken to read his one-digit number or
+      # 10, by reader.
+      hit_rate:
+        pinned: 0.05
+        stock: 0.03
+      # The rate at which a reader invents such a number is never taken below
+      # this ...
+      invented_floor: 0.0002
+      # ... and is smoothed by this many looks.
+      rate_prior_looks: 500
+      # Such a number weighs this times the logarithm of the hit rate over
+      # the invented rate ...
+      w1_scale: 0.4
+      # ... at most this ...
+      w1_cap: 4
+      # ... and this much more at a sure read.
+      w1_hi_bonus: 0.5
+      # The posterior from which a body is surely a two-digit player, for
+      # measuring those rates.
+      sure_body: 0.95
+      # The summed colour log-odds of a body's looks stay inside this.
+      colour_segment_cap: 6
+      # A number the roster lacks: the stock reader's confidence from which a
+      # look counts for it.
+      discover_confidence: 0.8
+      # Looks of the number on bodies of one team's colour that it needs; 0
+      # discovers nothing.
+      discover_min_looks: 12
+      # Bodies with two such looks that it needs.
+      discover_min_segments: 4
+      # The colour log-odds for that team a body needs to count.
+      discover_colour: 3
+      # At most this share of the looks may lie on bodies a listed number
+      # explains.
+      discover_max_explained: 0.3
+      # A listed one-digit team-mate whose digit the number holds must be
+      # read on those bodies less than this often, per look of the number.
+      discover_digit_ratio: 0.5
+      # A number the other team lists needs this many such looks per look of
+      # it on bodies of the other team's colour.
+      discover_other_team_share: 0.25
+      # Numbers are added one at a time, the most read first, at most this
+      # many.
+      discover_rounds: 6
+      # A discovered number takes the place of a listed two-digit number
+      # whose stays last this many seconds or less in all.
+      replace_max_stay_s: 60
+      # The posterior from which a body is a sighting of a player.
+      node_min: 0.5
+      # Two sightings in one play stretch this many seconds apart are one
+      # stay half of the time ...
+      same_stay_g50_s: 35
+      # ... on a logistic curve of this slope.
+      same_stay_slope_s: 7
+      # Two sightings are joined when the probability that both are real and
+      # one stay reaches this.
+      bridge_min: 0.45
+      # A stay is moved to the faceoff and the whistle, and counts as an
+      # entry on the fly, from this probability.
+      extend_min: 0.7
+      # A stay first seen this many seconds or less after a faceoff began at
+      # the faceoff.
+      snap_start_s: 22
+      # A stay ends this many seconds after the next team-mate was first seen
+      # coming on on the fly; without one, at the whistle.
+      exit_lag_s: 3.5
+      # Such an entry counts when it comes more than this many seconds after
+      # the stay was last seen.
+      exit_entry_after_s: 1
+      # A shorter stay is dropped.
+      min_shift_s: 3
+    # Decoder P: how probably each skater is on the ice, second by second.
+    presence:
+      # Reads of one number on one tracker id are one sighting while two in
+      # a row lie this many seconds apart or less.
+      chain_gap_s: 5
+      # Another number read on the id within this many seconds of a sighting
+      # contests it: a sighting read less often than that number is dropped.
+      contest_margin_s: 5
+      # The summed colour log-odds of a sighting's looks stay inside this.
+      colour_sighting_cap: 6
+      # The mean length of a stay on the ice, in seconds.
+      shift_mean_s: 82
+      # The phases a stay on the ice passes through ...
+      shift_phases: 3
+      # ... and a rest: the more phases, the less its length varies.
+      rest_phases: 5
+      # The skaters a team has on the ice: what the price holds each team's
+      # count to and, with the roster's size, how long a rest is.
+      skaters_on: 5
+      # The share of changes that fall into a stoppage.
+      boundary_at_stoppage: 0.8
+      # A change is never more probable than this in one second.
+      switch_cap: 0.5
+      # A period counts from this many seconds before its detected start ...
+      period_lead_s: 30
+      # ... to this many after its end; outside the periods nobody is shown.
+      period_tail_s: 10
+      # The passes over all players in each round; the price, the sync and
+      # the mates move after each.
+      price_iterations: 30
+      # What a play stretch's price moves in the first pass for each skater
+      # too many or too few, in nats ...
+      price_step: 1
+      # ... and half of it after this many passes.
+      price_step_halves_after: 20
+      # A play stretch shorter than this pays as one of this many seconds.
+      price_min_stretch_s: 10
+      # A play stretch's price stays inside these two: what filling an empty
+      # place is worth at most, and what a sixth skater costs at most.
+      price_bounds: [-3, 20]
+      # A change is this much more probable for each team-mate expected to
+      # change nearby; 0 switches that off ...
+      sync_beta: 3
+      # ... nearby being this many seconds either way.
+      sync_window_s: 6
+      # How far the sync moves towards its new value after each pass.
+      sync_damping: 0.5
+      # A player's own rates of being sighted are held to the model's by this
+      # many sightings ...
+      player_prior_sightings: 5
+      # ... and stay inside these two multiples of them.
+      player_multiplier_bounds: [0.1, 4]
+      # The weight of who else is on, as the well-read team-mates tell it; 0
+      # switches that off.
+      mate_weight: 0.8
+      # What one team-mate tells stays inside this, in nats, either way ...
+      mate_clip: 3
+      # ... and is held to his own share of the play by this many seconds.
+      mate_smoothing_s: 60
+      # A team-mate is well read when his sightings of two reads or more
+      # weigh this much in all.
+      mate_source_min_sightings: 10
+      # The rounds in which team-mates count.
+      mate_rounds: 2
+      # How far their weight moves towards its new value after each pass.
+      mate_damping: 0.5
+      # A skater is shown in a second from this probability of being on.
+      on_threshold: 0.45
+    # Decoder L: which five skaters of a team are on the ice.
+    lineup:
+      # The decoder works in steps of this many seconds: a step holds as many
+      # instants as the game has in that time, at least one.
+      step_seconds: 1.9
+      # A period begins this many seconds before its first faceoff, as a
+      # stoppage: the line that starts is read there.
+      pre_period_s: 20
+      # A stoppage's one free change comes before the first step that begins
+      # this many seconds or more after the whistle.
+      stop_change_after_s: 1
+      # The rate, a second of play, at which a typical resting player comes on
+      # on the fly: the player who enters in a swap is priced against it.
+      fly_enter_ref: 0.0035
+      # Added to the cost of a swap on the fly; below 0, a swap costs less.
+      fly_extra_cost: -2
+      # A swap costs this much less ...
+      fly_burst_bonus: 2
+      # ... when it comes this many seconds or less after the last swap on
+      # the fly.
+      fly_burst_window_s: 10
+      # Leaving on the fly costs more when the player's number was read less
+      # than this many seconds ago: two bounds, the nearer first ...
+      fly_exit_recent_s: [4, 8]
+      # ... and what it costs more under each.
+      fly_exit_recent_cost: [2.3, 1]
+      # The rest, in seconds, everybody is taken to have had when a period
+      # begins.
+      rest_at_period_start_s: 150
+      # The line prior: a second of play of a set counts this much for each
+      # unit of affinity between two of its players ...
+      line_weight: 0.05
+      # ... an affinity being smoothed by this many seconds ...
+      line_smooth_s: 30
+      # ... and kept inside this, either way.
+      line_clip: 2
+      # A stay counts for the affinities when its player's reads are worth
+      # this much or more.
+      line_min_evidence: 0.01
+      # A player on the ice is read as a number that differs from his in one
+      # of two digits at this share of his own number's rate, by reader ...
+      confuse_sub:
+        pinned: 0.044
+        stock: 0.019
+      # ... and as one digit of his two-digit number at this share.
+      confuse_trunc:
+        pinned: 0.1
+        stock: 0.11
+      # Before the first decode this share of a two-digit number's reads is
+      # taken for background, not its wearer's ...
+      bg_share_two_digit: 0.1
+      # ... and this share of the reads of a one-digit number or of 10.
+      bg_share_weak: 0.5
+      # A background rate, an instant, is never taken below this.
+      bg_floor: 0.0002
+      # A player's rate is pulled to its first guess with the weight of this
+      # many instants.
+      rate_prior_instants: 100
+      # An instant without a read of a player on the ice costs this share of
+      # his rate ...
+      silence_weight: 0.5
+      # ... and less the longer he has gone unread: by this shape.
+      silence_shape: 4
+      # A team with more skaters keeps this many, the most read: the decoder
+      # walks every set of five of them, 15,504 sets for 20.
+      max_skaters: 20
+    # The vote: a skater is shown in a second when enough of the three
+    # decoders show him, and what is shown becomes his shifts.
+    vote:
+      # The decoders that must show him. Two of three scored 2.7 and 1.7
+      # points above the best decoder alone on two sets of games; all three
+      # lose shown time that is right.
+      votes_needed: 2
+      # A hole of this many seconds or less between two shown pieces of a
+      # skater is closed ...
+      merge_gap_s: 3
+      # ... and a piece that is then shorter than this many seconds is
+      # dropped: it is no shift.
+      min_shift_s: 5
+      # A stretch of play in which fewer than five skaters of a team are
+      # shown is listed as unnamed from this many seconds on.
+      unnamed_min_s: 5
+    # A roster from the evidence alone: the numbers each of the two sweater
+    # colours shows again and again. It is what `roster --suggest` prints,
+    # and what a side nobody typed is solved with. On six games it found 88%
+    # of the numbers worn and added 5% that nobody wore; a goalie's number is
+    # among them as a skater's.
+    suggest:
+      # A look counts from this confidence of the stock reader, whatever the
+      # solver's own floor is.
+      confidence: 0.8
+      # A sighting is a number read on one tracker id at instants this many
+      # seconds apart or less ...
+      chain_gap_s: 5
+      # ... which counts when it holds this many reads or more ...
+      min_reads: 2
+      # ... and no other number is read more often on the id within this many
+      # seconds of it.
+      contest_margin_s: 5
+      # The two sides are the two groups the sweater colours of the looks of
+      # counting sightings of two-digit numbers other than 10 fall into. With
+      # fewer such looks than this nothing is suggested ...
+      min_looks: 40
+      # ... and the grouping stops after this many rounds where it has not
+      # settled before.
+      rounds: 50
+      # A sighting belongs to a side when this share of its looks do.
+      side_share: 0.7
+      # A two-digit number other than 10 is suggested for a side that shows it
+      # in this many sightings ...
+      min_sightings: 5
+      # ... which begin in this many different minutes.
+      min_minutes: 4
+      # A one-digit number or 10 needs more of both: a reader also makes them
+      # of a number half hidden.
+      weak_min_sightings: 10
+      weak_min_minutes: 6
+      # A number is not suggested where a number the side shows more often
+      # stands on the tracker ids of this share of its sightings: it is that
+      # number misread, 15 beside a 5.
+      max_shared: 0.4
