@@ -30,6 +30,7 @@ DEFAULT_CLUSTER_CENTROIDS = [
 
 
 def _base_game_config() -> dict:
+    baseline_camera = baseline_config(ROOT_DIR)["rink"]["camera"]
     return {
         "rink": {
             "camera": {
@@ -54,9 +55,7 @@ def _base_game_config() -> dict:
                 "cancel_stop_on_opposite_dir": True,
                 "stop_cancel_hysteresis_frames": 2,
                 "stop_delay_cooldown_frames": 2,
-                "motion_overrides": copy.deepcopy(
-                    baseline_config(ROOT_DIR)["rink"]["camera"]["motion_overrides"]
-                ),
+                "motion_overrides": copy.deepcopy(baseline_camera["motion_overrides"]),
                 "max_speed_ratio_x": 1.0,
                 "max_speed_ratio_y": 1.0,
                 "max_accel_ratio_x": 1.0,
@@ -70,6 +69,7 @@ def _base_game_config() -> dict:
                 "breakaway_detection": {
                     "min_considered_group_velocity": 1.0,
                     "group_ratio_threshold": 0.5,
+                    "edge_bias": baseline_camera["breakaway_detection"]["edge_bias"],
                     "group_velocity_speed_ratio": 0.5,
                     "scale_speed_constraints": 1.0,
                     "nonstop_delay_count": 3,
@@ -472,3 +472,17 @@ def should_apply_canonical_motion_without_opening_camera_ui(cpp_boxes, cpp_track
     else:
         assert float(follower._max_speed_x) == pytest.approx(12.3)
         assert float(follower._max_accel_y) == pytest.approx(4.5)
+
+
+@pytest.mark.parametrize("cpp_tracker", [False, True])
+@pytest.mark.parametrize("setting", ["motion_overrides", "breakaway_detection.edge_bias"])
+def should_name_a_missing_camera_setting_before_building_either_tracker(setting, cpp_tracker):
+    config = _base_game_config()
+    *mappings, key = setting.split(".")
+    parent = config["rink"]["camera"]
+    for name in mappings:
+        parent = parent[name]
+    del parent[key]
+    with pytest.raises(KeyError) as refusal:
+        _build_tracker(config, {}, cpp_playtracker=cpp_tracker)
+    assert refusal.value.args == (f"Missing rink.camera.{setting}",)
