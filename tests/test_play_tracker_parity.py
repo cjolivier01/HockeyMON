@@ -30,6 +30,7 @@ DEFAULT_CLUSTER_CENTROIDS = [
 
 
 def _base_game_config() -> dict:
+    baseline_camera = baseline_config(ROOT_DIR)["rink"]["camera"]
     return {
         "rink": {
             "camera": {
@@ -54,9 +55,7 @@ def _base_game_config() -> dict:
                 "cancel_stop_on_opposite_dir": True,
                 "stop_cancel_hysteresis_frames": 2,
                 "stop_delay_cooldown_frames": 2,
-                "motion_overrides": copy.deepcopy(
-                    baseline_config(ROOT_DIR)["rink"]["camera"]["motion_overrides"]
-                ),
+                "motion_overrides": copy.deepcopy(baseline_camera["motion_overrides"]),
                 "max_speed_ratio_x": 1.0,
                 "max_speed_ratio_y": 1.0,
                 "max_accel_ratio_x": 1.0,
@@ -70,6 +69,7 @@ def _base_game_config() -> dict:
                 "breakaway_detection": {
                     "min_considered_group_velocity": 1.0,
                     "group_ratio_threshold": 0.5,
+                    "edge_bias": baseline_camera["breakaway_detection"]["edge_bias"],
                     "group_velocity_speed_ratio": 0.5,
                     "scale_speed_constraints": 1.0,
                     "nonstop_delay_count": 3,
