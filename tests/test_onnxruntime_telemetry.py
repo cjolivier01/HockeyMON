@@ -13,7 +13,9 @@ import of its own, direct or through another package, comes first. The web produ
 `os.environ` for a closed environment, and that environment names the variable.
 
 This reads the sources and imports none of them. `tools/` is not read: its files wrap linters and
-packaging tools or use the standard library alone.
+packaging tools or use the standard library alone. Nor are `hm-ui/hm-ui` and `hm-ui/hm-cli`, two
+launchers without the suffix: Bazel has rules of their names, so it cannot stage them. Each imports
+`hmlib` before anything else from outside the standard library.
 """
 
 from __future__ import annotations
