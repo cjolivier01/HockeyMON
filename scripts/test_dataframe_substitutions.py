@@ -9,6 +9,10 @@ import sys
 import tempfile
 from typing import List
 
+# mmdet imports ONNX Runtime's Python package (through mmcv and kornia), which starts an event
+# client of Microsoft's as it is imported unless this reads 1 by then. See AGENTS.md.
+os.environ["ORT_DISABLE_TELEMETRY"] = "1"
+
 import torch
 from mmengine.structures import InstanceData
 

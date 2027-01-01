@@ -584,6 +584,10 @@ class WebProgram:
                 ),
                 "HM_WEB_PROGRAM_REQUEST": str(self.root / REQUEST_NAME),
                 "HM_WEB_PROGRAM_DIGEST": self.document["request_digest"],
+                # The producer puts this environment in the place of its own, which
+                # hmlib/__init__.py gave the variable: without it here, ONNX Runtime's package
+                # would start its event client where this process or a child imports it later.
+                "ORT_DISABLE_TELEMETRY": "1",
             }
         )
         return result

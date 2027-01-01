@@ -1,6 +1,12 @@
+import os
 import warnings
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Set, Tuple
+
+# Started by its path, this file reaches the import below before hmlib/__init__.py, which
+# sets this for the package: mmocr imports ONNX Runtime's Python package (through mmcv and kornia),
+# which starts an event client of Microsoft's as it is imported unless this reads 1 by then.
+os.environ["ORT_DISABLE_TELEMETRY"] = "1"
 
 import torch
 from mmocr.apis.inferencers import MMOCRInferencer

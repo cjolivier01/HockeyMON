@@ -96,6 +96,24 @@ sh_test(
     ],
 )
 
+# Reads the Python sources of the repository: the data is what it reads, and it imports none of it.
+sh_test(
+    name = "test_onnxruntime_telemetry",
+    srcs = ["runtime_pytest.sh"],
+    args = ["tests/test_onnxruntime_telemetry.py", "pytest"],
+    data = [
+        "//:pyproject.toml",
+        "//:python_sources",
+        "//hm-ui:python_sources",
+        "//hmlib:python_sources",
+        "//hockeymon:python_sources",
+    ] + glob([
+        "*.py",
+        "*.sh",
+    ]),
+    env_inherit = ["CONDA_PREFIX", "PYTHON_BIN_PATH"],
+)
+
 pytest_test(
     name="test_unified_config",
     srcs=["test_unified_config.py"],

@@ -237,11 +237,14 @@ def should_keep_child_environment_private_and_recheck_worker_pins(admitted, monk
                 "HOME": "/other",
                 "HM_DB_PASSWORD": "not-a-real-password",
                 "HSTREAM_UI_BACKEND_SESSION": "/other",
+                "ORT_DISABLE_TELEMETRY": "0",
             }
         )
         assert set(environment) & {"PYTHONPATH", "HM_DB_PASSWORD"} == set()
         assert environment["HOME"] == str(context.home)
         assert environment["HSTREAM_UI_PARENT_PID"] == str(os.getppid())
+        # It takes the place of the producer's own environment, so it carries the switch itself.
+        assert environment["ORT_DISABLE_TELEMETRY"] == "1"
         web.verify_worker_environment()
         helper = admitted.native / web.NATIVE_FILES["model_infer"]
         original = helper.read_bytes()

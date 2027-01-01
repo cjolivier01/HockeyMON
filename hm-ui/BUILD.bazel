@@ -1,5 +1,12 @@
 load("@rules_python//python:defs.bzl", "py_binary", "py_test")
 
+# The Python files here, for //tests:test_onnxruntime_telemetry, which reads them.
+filegroup(
+    name = "python_sources",
+    srcs = glob(["*.py"]),
+    visibility = ["//tests:__pkg__"],
+)
+
 py_binary(
     name = "hm-ui",
     srcs = ["launcher.py", "hm_bazel_runtime.py"],

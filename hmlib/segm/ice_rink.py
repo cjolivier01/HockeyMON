@@ -13,6 +13,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+# Started by its path, this file reaches the import below before hmlib/__init__.py, which
+# sets this for the package: mmcv imports ONNX Runtime's Python package (through kornia),
+# which starts an event client of Microsoft's as it is imported unless this reads 1 by then.
+os.environ["ORT_DISABLE_TELEMETRY"] = "1"
+
 import cv2
 import mmcv
 import numpy as np

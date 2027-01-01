@@ -67,6 +67,13 @@ py_wheel(
     }),
 )
 
+# The Python files here, for //tests:test_onnxruntime_telemetry, which reads them.
+filegroup(
+    name = "python_sources",
+    srcs = glob(["**/*.py"]),
+    visibility = ["//tests:__pkg__"],
+)
+
 py_library(
   name = "hockeymon",
   data = [":hockeymon_ext"],

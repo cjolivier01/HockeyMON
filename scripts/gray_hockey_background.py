@@ -12,10 +12,15 @@ import argparse
 import copy
 import json
 import math
+import os
 import time
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
+# mmcv imports ONNX Runtime's Python package (through kornia), which starts an event
+# client of Microsoft's as it is imported unless this reads 1 by then. See AGENTS.md.
+os.environ["ORT_DISABLE_TELEMETRY"] = "1"
 
 import cv2
 import numpy as np

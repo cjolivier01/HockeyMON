@@ -7,7 +7,12 @@ Only run this offline with trusted, locally trained checkpoints.
 
 import argparse
 import json
+import os
 from pathlib import Path
+
+# ONNX Runtime's Python package starts an event client of Microsoft's as it is imported, unless
+# this reads 1 by then. See AGENTS.md.
+os.environ["ORT_DISABLE_TELEMETRY"] = "1"
 
 import numpy as np
 import onnx

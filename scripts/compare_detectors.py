@@ -39,6 +39,10 @@ import random
 import sys
 from pathlib import Path
 
+# mmdet imports ONNX Runtime's Python package (through mmcv and kornia), which starts an event
+# client of Microsoft's as it is imported unless this reads 1 by then. See AGENTS.md.
+os.environ["ORT_DISABLE_TELEMETRY"] = "1"
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from scripts.hockey_tracking_to_coco import build_transforms, detect, iou_matrix

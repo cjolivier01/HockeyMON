@@ -1,5 +1,11 @@
 #!/usr/bin/env bash
 
+# ONNX Runtime's Python package starts an event client of Microsoft's when it is imported, unless
+# this is in the environment by then. The probe below imports the modules a test names, onnxruntime
+# and packages that import it among them, and the test's own Python follows. A test sources this
+# file before it starts either (AGENTS.md, "Security & Configuration Tips").
+export ORT_DISABLE_TELEMETRY=1
+
 resolve_repo_python() {
   local required_modules=("$@")
   local candidate
