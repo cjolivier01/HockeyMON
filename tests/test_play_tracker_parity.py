@@ -472,3 +472,17 @@ def should_apply_canonical_motion_without_opening_camera_ui(cpp_boxes, cpp_track
     else:
         assert float(follower._max_speed_x) == pytest.approx(12.3)
         assert float(follower._max_accel_y) == pytest.approx(4.5)
+
+
+@pytest.mark.parametrize("cpp_tracker", [False, True])
+@pytest.mark.parametrize("setting", ["motion_overrides", "breakaway_detection.edge_bias"])
+def should_name_a_missing_camera_setting_before_building_either_tracker(setting, cpp_tracker):
+    config = _base_game_config()
+    *mappings, key = setting.split(".")
+    parent = config["rink"]["camera"]
+    for name in mappings:
+        parent = parent[name]
+    del parent[key]
+    with pytest.raises(KeyError) as refusal:
+        _build_tracker(config, {}, cpp_playtracker=cpp_tracker)
+    assert refusal.value.args == (f"Missing rink.camera.{setting}",)

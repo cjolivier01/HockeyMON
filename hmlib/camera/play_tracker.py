@@ -3314,6 +3314,7 @@ class PlayTracker(torch.nn.Module):
             "unsticky_translation_size_ratio",
             "follower_box_scale_width",
             "follower_box_scale_height",
+            "motion_overrides",
         )
         for key in required_keys:
             self._require_camera_value(key)
@@ -3324,6 +3325,7 @@ class PlayTracker(torch.nn.Module):
             "overshoot_scale_speed_ratio",
             "min_considered_group_velocity",
             "group_ratio_threshold",
+            "edge_bias",
             "group_velocity_speed_ratio",
             "scale_speed_constraints",
             "nonstop_delay_count",
