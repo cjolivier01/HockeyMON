@@ -13,6 +13,12 @@ import os
 import sys
 from typing import TYPE_CHECKING, Any
 
+# ONNX Runtime's Python package starts an event client of Microsoft's when it is imported, unless
+# this reads 1 by then, and kornia, mmcv and the packages built on mmcv import it as they are
+# imported. Every module of hmlib runs after this line, so it stands before the first import from
+# outside the standard library (AGENTS.md, "Security & Configuration Tips").
+os.environ["ORT_DISABLE_TELEMETRY"] = "1"
+
 try:
     import numpy as np
 except ImportError:  # pragma: no cover - optional dependency for lightweight imports

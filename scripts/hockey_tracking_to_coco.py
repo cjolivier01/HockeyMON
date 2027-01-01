@@ -63,12 +63,17 @@ from __future__ import annotations
 import argparse
 import collections
 import json
+import os
 import random
 import re
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
+
+# mmdet imports ONNX Runtime's Python package (through mmcv and kornia), which starts an event
+# client of Microsoft's as it is imported unless this reads 1 by then. See AGENTS.md.
+os.environ["ORT_DISABLE_TELEMETRY"] = "1"
 
 import yaml
 

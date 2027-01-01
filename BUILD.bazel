@@ -21,6 +21,18 @@ exports_files(
     ] + glob(["LICENSES/*.txt"])
 )
 
+# The Python files of this package, for //tests:test_onnxruntime_telemetry, which reads them.
+filegroup(
+    name = "python_sources",
+    srcs = glob([
+        "*.py",
+        "python/**/*.py",
+        "scripts/**/*.py",
+        "xmodels/str/**/*.py",
+    ]),
+    visibility = ["//tests:__pkg__"],
+)
+
 
 # Aggregated docs target: builds all available Doxygen docs (hockeymon core + hmlib).
 filegroup(

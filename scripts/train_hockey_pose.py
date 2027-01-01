@@ -5,7 +5,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
+
+# mmpose imports ONNX Runtime's Python package (through mmcv and kornia), which starts an event
+# client of Microsoft's as it is imported unless this reads 1 by then. See AGENTS.md.
+os.environ["ORT_DISABLE_TELEMETRY"] = "1"
 
 import numpy as np
 import torch

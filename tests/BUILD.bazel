@@ -96,6 +96,26 @@ sh_test(
     ],
 )
 
+# Reads Python sources of the repository and imports none of them. What it reads is in its data: the
+# .py files of the four filegroups and of this package, and python_runtime.sh. tools/ and Python
+# without the .py suffix are not among them.
+sh_test(
+    name = "test_onnxruntime_telemetry",
+    srcs = ["runtime_pytest.sh"],
+    args = ["tests/test_onnxruntime_telemetry.py", "pytest"],
+    data = [
+        "//:pyproject.toml",
+        "//:python_sources",
+        "//hm-ui:python_sources",
+        "//hmlib:python_sources",
+        "//hockeymon:python_sources",
+    ] + glob([
+        "*.py",
+        "*.sh",
+    ]),
+    env_inherit = ["CONDA_PREFIX", "PYTHON_BIN_PATH"],
+)
+
 pytest_test(
     name="test_unified_config",
     srcs=["test_unified_config.py"],

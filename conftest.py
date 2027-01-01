@@ -1,7 +1,14 @@
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
+
+# A bare pytest loads this file before it imports a test. ONNX Runtime's Python package starts an
+# event client of Microsoft's when it is imported, unless this reads 1 by then, and a test can
+# import it, or kornia, mmcv or a package built on mmcv, which import it, before anything of hmlib
+# (AGENTS.md, "Security & Configuration Tips").
+os.environ["ORT_DISABLE_TELEMETRY"] = "1"
 
 
 def _ensure_repo_root_on_path() -> None:
