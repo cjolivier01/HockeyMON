@@ -162,3 +162,14 @@
   (`hmlib/ui/runtime_setup.py`) lists its fifteen keys, and a recording's
   camera-policy event carries it. Keep the defaults synchronized. See HStream's
   `docs/look-ahead-camera.md`.
+
+- The shared `shifts` block belongs to native HStream's `hstream-shifts` tool, which
+  finds each player's shifts in a finished run and cuts a video for each player:
+  `video` (what a player's video holds), `correct` and `review` (how a correction
+  is honoured and what is shown for review), `scan` and `play` (the pass over a
+  run's archive and telemetry) and `solver`. None has a compiled-in fallback
+  there. Python reads nothing of the block and retains it like any key it does
+  not know; `hmpostprocess_shifts` (`hmlib/cli/postprocess_shifts.py`) is this
+  repository's own tool over another program's outputs and does not read the
+  baseline. Keep the copies synchronized. See HStream's `docs/shift-videos.md`
+  and `docs/shift-detection.md`.
